@@ -24,8 +24,8 @@ last_updated: "2026-12-04"
 | B3 | module-engine, agent-designer | accepted | G1 |
 | B4 | validation-engine | accepted | G1 |
 | B5 | generator-engine | accepted | G1 |
-| B6 | app | pending | G2 |
-| B7 | integration | pending | G3 |
+| B6 | app | accepted | G2 |
+| B7 | integration | accepted | G3 |
 
 ## Tasks
 
@@ -41,7 +41,7 @@ last_updated: "2026-12-04"
 | T-008 | validation-engine | B4 | accepted | team-output | docs/artifacts/qa/T-008-qa.yaml |
 | T-009 | generator-engine | B5 | accepted | team-output | docs/artifacts/qa/T-009-qa.yaml |
 | T-010 | app | B6 | accepted | team-integration | docs/artifacts/qa/T-010-qa.yaml |
-| T-011 | integration | B7 | pending | team-integration | - |
+| T-011 | integration | B7 | accepted | team-integration | docs/artifacts/qa/G3-acceptance.yaml |
 
 ## Current Work
 
@@ -54,9 +54,8 @@ last_updated: "2026-12-04"
 ## Non-blocking Decisions Pending
 
 - LLM 供应商与模型：MVP 先用 `openai_compatible` 适配器 + fixture 测试。
-- 生成 package 的 JSON Schema 细节：在 T-003 中冻结。
-- 产品范围最终确认：当前按 ADR-002/ADR-008 执行，Human 可在 B1 前调整。
-- fixture→模块语义白名单：T-005/AT-03 落实。
+- 产品范围最终确认：当前按 ADR-002/ADR-008 执行（provisional）。
+- pkg/schema 与 package 输出格式：MVP 派生格式，可后续收紧为正式 JSON Schema。
 
 ## Next Action
 

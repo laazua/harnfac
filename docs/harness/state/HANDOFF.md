@@ -40,13 +40,11 @@
 
 ## Known Issues
 
-- 产品范围决策为 provisional（ADR-008），Human 可在 B1 前调整。
-- LLM 供应商未最终确定；MVP 使用 `openai_compatible` + fixture。
-- Harness Package 的输出 Schema 细节尚未在代码中冻结，属于 T-003 的工作。
-- T001-F-007：产物内容中的绝对路径/密钥/占位符扫描由 generator-engine 在 AT-12 闭环。
-- ExecutionBatch.fixtures 是开放字符串；fixture 与模块的语义映射由 dependency-engine 在 T-005/AT-03 落实。
-- T002-F-005/006（medium, open）：requirement-engine confirmed 文本证据与架构未知项兜底仍为启发式，后续可在 validation-engine 强化。
-- 仓库当前没有 app/CLI 代码，端到端测试尚未可执行。
+- T002-F-005/006（medium, open）：requirement-engine confirmed 文本证据与架构未知项兜底仍为启发式。
+- T005-F-002（medium, open_accepted）：DataFlowGraph 仍包含 compile/contract 开发依赖语义，非纯运行时流。
+- T006-F-004（low, open）：module-contracts 未显式记录 `ModuleDecomposer.Decompose` 签名含 `RequirementSpec`（代码/schema 已同步）。
+- pkg/schema 与 generator 输出为 MVP 派生格式，后续可按产品契约进一步收紧。
+- 产品范围 ADR-008 为 provisional；LLM 供应商未最终确定（MVP fixture/openai_compatible）。
 
 ## Important Decisions
 

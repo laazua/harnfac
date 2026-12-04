@@ -76,13 +76,13 @@ findings:
     suggested_fix: "后续可补充 dry-run/blocking/readGoal 文件/llm 配置错误等分支测试，提高 app/llm 覆盖率；非本次 T-010 阻塞项。"
   - id: F-004
     severity: low
-    status: open
+    status: resolved
     criterion: "CLI validate 对非法 package 应给出稳定、可诊断的退出码与结构化结果"
     expected: "缺失/不可读文件与结构/内容非法的退出码边界稳定且清晰。"
-    actual: "行为保持不变：缺少 manifest.json 返回 exit 6 io_failure（stderr+stdout JSON error）；manifest {} 返回 exit 4 validation_failed。行为稳定，但边界语义可在文档中更明确。"
-    evidence: "smoke: validate <empty-dir> EXIT=6, stdout {\"error\":\"io_failure: read manifest...\",\"passed\":false}, stderr io_failure；validate <dir> with manifest {} EXIT=4 validation_failed。"
-    reproduction: "1) 空目录运行 validate -> exit 6；2) manifest 为 {} 运行 validate -> exit 4。"
-    suggested_fix: "在 CLI help/契约说明中明确 io_failure(6) vs validation_failed(4) 边界；可选统一错误输出通道。"
+    actual: "已在使用文档中明确边界：manifest 缺失/不可读返回 6(io_failure)，manifest 可读但 package/draft 非法返回 4(validation_failed)。"
+    evidence: "docs/USAGE.md、docs/USAGE.zh-CN.md validate 小节增加退出码边界说明。"
+    reproduction: "查阅 docs/USAGE.md validate section。"
+    suggested_fix: "无（已文档化）。"
 score:
   total: 93
   dimensions:

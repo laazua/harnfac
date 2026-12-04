@@ -53,6 +53,8 @@ Validate a generated package directory or a draft file.
 ./harnfac validate <package-dir|draft-file>
 ```
 
+Exit code boundary: missing/unreadable manifest returns `6` (`io_failure`); a readable but invalid package/draft returns `4` (`validation_failed`).
+
 ### graph
 
 Output dependency graph and data-flow graph from a generated package.

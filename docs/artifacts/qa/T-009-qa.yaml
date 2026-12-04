@@ -85,11 +85,11 @@ findings:
     severity: low
     criterion: "产物不含绝对路径、密钥、未替换占位符（T-009 success_criteria#5, G1 hard_fail）"
     expected: "绝对路径扫描应覆盖常见 Unix 路径前缀的变体，避免明显漏检。"
-    actual: "absolutePathRE 覆盖 /workspace/ 但未覆盖 /workspaces/ 变体；/workspaces/foo 不会被当前正则匹配。该情况未在本次探针/契约明确要求中触发，为残余观察。"
-    evidence: "generator.go:19 正则包含 workspace 但不含 workspaces；快速语义检查：/workspace/foo 匹配，/workspaces/foo 不匹配。"
-    reproduction: "构造包含 '/workspaces/foo' 的 draft 字段并调用 Generate；当前实现可能不拒绝（未在仓库内执行破坏性验证）。"
-    suggested_fix: "将 workspace 扩展为 workspaces 或使用更通用的绝对路径检测策略（同时保留必要白名单/误报控制），并补回归测试。"
-    status: open
+    actual: "已修复。absolutePathRE 支持 /workspace/ 与 /workspaces/ 变体，并补充回归测试。"
+    evidence: "internal/engine/generator/generator.go absolutePathRE 包含 workspaces?；internal/engine/generator/generator_test.go TestGenerateRejectsAbsolutePath 覆盖 /workspaces/foo。"
+    reproduction: "go test ./internal/engine/generator/... -run TestGenerateRejectsAbsolutePath"
+    suggested_fix: "无（已修复）。"
+    status: resolved
 score:
   total: 94
   dimensions:
@@ -101,6 +101,4 @@ score:
     agent_capability_matching: 9
     testability_and_recoverability: 10
 next_action: >
-  T-009 可标记 accepted。F-001~F-005 已解决，仓库级 gofmt/vet/test/race/cover 与独立 overlay
-  探针均通过。建议后续小修 F-006（补充 /workspaces 等绝对路径前缀或通用策略）并补回归测试，
-  但该低严重度残余不阻塞 T-009 接受。
+  T-009 已 accepted。F-006 已修复（workspaces 路径匹配+回归测试）；无阻塞项。

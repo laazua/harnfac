@@ -18,7 +18,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-var absolutePathRE = regexp.MustCompile(`(?m)(^|[\s"'(:=])((/(?:home|Users|opt|var|etc|root|srv|mnt|data|tmp|usr|workspace|bin|sbin|lib|lib64|proc|sys|dev|run)/[^\s"'` + "`" + `]+)|([A-Za-z]:\\[^\s"'` + "`" + `]+))`)
+var absolutePathRE = regexp.MustCompile(`(?m)(^|[\s"'(:=])((/(?:home|Users|opt|var|etc|root|srv|mnt|data|tmp|usr|workspaces?|bin|sbin|lib|lib64|proc|sys|dev|run)/[^\s"'` + "`" + `]+)|([A-Za-z]:\\[^\s"'` + "`" + `]+))`)
 var placeholderRE = regexp.MustCompile(`\{\{[^}]+\}\}`)
 var secretRE = regexp.MustCompile(`(?i)(-----BEGIN [A-Z ]*PRIVATE KEY-----|AWS_SECRET_ACCESS_KEY|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,})`)
 

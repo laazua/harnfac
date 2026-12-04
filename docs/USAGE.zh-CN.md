@@ -53,6 +53,8 @@ go build -o harnfac ./cmd/harnfac
 ./harnfac validate <package-dir|draft-file>
 ```
 
+退出码边界：manifest 缺失/不可读返回 `6`（`io_failure`）；manifest 可读但 package/draft 非法返回 `4`（`validation_failed`）。
+
 ### graph
 
 输出 package 的依赖图和数据流图。

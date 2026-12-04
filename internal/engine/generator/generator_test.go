@@ -204,13 +204,15 @@ func TestGenerateRejectsSecret(t *testing.T) {
 }
 
 func TestGenerateRejectsAbsolutePath(t *testing.T) {
-	d := validDraft()
-	d.Project.Summary = "see /home/user/secret"
-	r := passingReport(t, d)
-	out := filepath.Join(t.TempDir(), "pkg")
-	_, err := generator.New().Generate(context.Background(), d, r, out)
-	if err == nil {
-		t.Fatal("expected error")
+	for _, p := range []string{"/home/user/secret", "/workspaces/foo"} {
+		d := validDraft()
+		d.Project.Summary = "see " + p
+		r := passingReport(t, d)
+		out := filepath.Join(t.TempDir(), "pkg")
+		_, err := generator.New().Generate(context.Background(), d, r, out)
+		if err == nil {
+			t.Fatalf("expected error for %s", p)
+		}
 	}
 }
 
