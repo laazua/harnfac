@@ -1,0 +1,76 @@
+task_id: T-001
+module_id: core-domain
+contract_version: "1.0.0"
+status: approved
+created_at: "2026-12-04"
+
+scope:
+  in:
+    - 初始化 go.mod
+    - internal/domain 领域类型、枚举、Go Port、错误类型
+    - 领域级不变量校验
+    - 单元测试与测试 fixture
+    - 契约修正 CR-001（ID 允许点号）
+  out:
+    - 任何 engine 实现
+    - CLI 命令与 main.go
+    - LLM 适配器与网络调用
+    - YAML/JSON 序列化
+    - 文件写入与持久化
+
+inputs:
+  - docs/harness/contracts/global-schema.yaml
+  - docs/harness/contracts/module-contracts.yaml#core-domain
+  - docs/harness/validation/quality-gates.yaml#G1
+
+outputs:
+  - internal/domain/types.go
+  - internal/domain/ports.go
+  - internal/domain/errors.go
+  - internal/domain/validate.go
+  - internal/domain/*_test.go
+  - go.mod
+
+dependencies: []
+
+success_criteria:
+  - 全局 Schema 的 43 个实体都有对应 Go 类型
+  - 10 个 Port 均可被 fake 实现，不需要网络
+  - 覆盖空目标、重复模块 ID、无主数据、无验收标准
+  - gofmt -l . 为空
+  - go vet ./... 通过
+  - go test ./... 通过
+  - go test -race ./... 通过
+  - core-domain 覆盖率 >= 80%
+
+failure_criteria:
+  - domain 依赖非标准库
+  - domain 包含 IO、LLM 或序列化逻辑
+  - Port 无法 fake
+  - 任一质量门失败
+  - 伪造或跳过测试
+
+verification:
+  commands:
+    - gofmt -l .
+    - go vet ./...
+    - go test ./...
+    - go test -race ./...
+    - go test -cover ./...
+  evidence:
+    - docs/artifacts/implementation/T-001-selfcheck.txt
+    - docs/artifacts/qa/T-001-qa.yaml
+
+deliverables:
+  - 领域模型与契约类型
+  - 稳定错误码与退出码映射
+  - 可组合的 Port 接口
+  - 不变量校验与测试
+
+risks:
+  - ID 正则原不允许点号，已通过 CR-001 修正
+  - 领域校验只覆盖结构不变量，业务语义校验留给 validation-engine
+
+rollback:
+  - 删除 go.mod 与 internal/domain
+  - 回退 CR-001 到 DECISIONS 之前的状态

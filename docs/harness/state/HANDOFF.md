@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- 阶段：P0 Bootstrap
-- 状态：Harness 已定义，代码尚未开始
-- 当前批次：B0
-- 当前任务：T-001 core-domain
-- 质量分：暂无
+- 阶段：P1 B1 contract-engine
+- 状态：T-002 accepted，T-003 待启动
+- 当前批次：B1
+- 当前任务：T-003 contract-engine
+- 质量分：92（T-002 最新）
 
 ## Completed Work
 
@@ -21,17 +21,24 @@
 - 定义开发、评估、集成工作流。
 - 定义质量门与 14 条验收用例。
 - 初始化项目状态、决策记录和本交接文件。
+- T-001 core-domain：`go.mod`、43 个实体类型、10 个 Port、错误码、领域不变量与测试完成。
+- G1 自检通过：gofmt 干净、vet 通过、test/race 通过、覆盖率 93.1%。
+- T-001 独立 QA 最终 97/100，无 critical/high，已标记 accepted。
+- T-002 requirement-engine：accepted（92/100），G1 通过，QA 见 `docs/artifacts/qa/T-002-qa.yaml`。
 
 ## In Progress
 
-无。
+- 无。T-003 contract-engine 待启动。
 
 ## Known Issues
 
 - 产品范围决策为 provisional（ADR-008），Human 可在 B1 前调整。
 - LLM 供应商未最终确定；MVP 使用 `openai_compatible` + fixture。
-- Harness Package 的输出 Schema 细节尚未在代码中冻结，属于 T-001/T-003 的工作。
-- 仓库当前没有 Go 代码，所有测试命令尚未实际执行。
+- Harness Package 的输出 Schema 细节尚未在代码中冻结，属于 T-003 的工作。
+- T001-F-007：产物内容中的绝对路径/密钥/占位符扫描由 generator-engine 在 AT-12 闭环。
+- ExecutionBatch.fixtures 是开放字符串；fixture 与模块的语义映射由 dependency-engine 在 T-005/AT-03 落实。
+- T002-F-005/006（medium, open）：requirement-engine confirmed 文本证据与架构未知项兜底仍为启发式，后续可在 validation-engine 强化。
+- 仓库当前没有 app/CLI 代码，端到端测试尚未可执行。
 
 ## Important Decisions
 
@@ -43,13 +50,9 @@
 
 ## Next Steps
 
-1. 读取 `contracts/global-schema.yaml` 与 `contracts/module-contracts.yaml` 的 `core-domain` 条目。
-2. 为 T-001 编写 Sprint Contract 到 `artifacts/sprints/T-001.yaml`。
-3. 由 Evaluator 审核 Contract。
-4. 初始化 `go.mod`、`cmd/harnfac/main.go`、`internal/domain`。
-5. 实现领域类型、Port、错误和领域不变量测试。
-6. 执行 G1：`gofmt -l .`、`go vet ./...`、`go test ./...`、`go test -race ./...`。
-7. 更新 `state/PROJECT_STATE.md` 与本文件。
+1. 启动 T-003 contract-engine：读契约，写 Sprint Contract，实现并跑 G1。
+2. 独立 QA 通过后标记 T-003 accepted，完成 B1。
+3. 保持过程产物只写 `docs/artifacts/`，根目录不新增目录。
 
 ## Constraints
 

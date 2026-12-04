@@ -26,7 +26,7 @@ steps:
   - id: propose-contract
     owner: generator
     action: 编写 Sprint Contract
-    output: artifacts/sprints/<task-id>.yaml
+    output: docs/artifacts/sprints/<task-id>.yaml
     must_include:
       - 任务 ID、模块 ID、契约版本
       - 本次实现范围与非范围
@@ -40,7 +40,7 @@ steps:
   - id: review-contract
     owner: evaluator
     action: 审核 Sprint Contract 是否完整、可验证、未超范围
-    output: artifacts/sprints/<task-id>-review.yaml
+    output: docs/artifacts/sprints/<task-id>-review.yaml
     decision: approved | rejected
     on_reject: 返回 propose-contract，最多 2 次
     on_exhaust: 升级给 Planner
@@ -56,7 +56,7 @@ steps:
     output:
       - 代码
       - 单元测试
-      - artifacts/implementation/<task-id>.md
+      - docs/artifacts/implementation/<task-id>.md
     on_fail: 记录阻塞原因，更新 HANDOFF
 
   - id: self-check
@@ -67,20 +67,20 @@ steps:
       - go vet ./...
       - go test ./...
       - go test -race ./...
-    output: artifacts/implementation/<task-id>-selfcheck.txt
+    output: docs/artifacts/implementation/<task-id>-selfcheck.txt
     on_fail: 回到 implement
 
   - id: independent-evaluate
     owner: evaluator
     action: 按 evaluation-workflow.yaml 独立验证
-    output: artifacts/qa/<task-id>-qa.yaml
+    output: docs/artifacts/qa/<task-id>-qa.yaml
     decision: passed | failed
     on_fail: 进入 fix-loop
 
   - id: fix-loop
     owner: generator
     action: 逐条修复 QA findings，补充回归测试
-    input: artifacts/qa/<task-id>-qa.yaml
+    input: docs/artifacts/qa/<task-id>-qa.yaml
     max_rounds: 3
     on_no_quality_gain: 2 轮后升级
     on_exhaust: 标记 blocked，请求 Human 决策
@@ -91,7 +91,7 @@ steps:
     updates:
       - docs/harness/state/PROJECT_STATE.md
       - docs/harness/state/HANDOFF.md
-      - artifacts/qa/<task-id>-qa.yaml
+      - docs/artifacts/qa/<task-id>-qa.yaml
     exit:
       - QA passed
       - 质量门未红

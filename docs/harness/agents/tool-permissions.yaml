@@ -6,7 +6,7 @@ roles:
   planner:
     filesystem:
       read: ["docs/**", "internal/**", "testdata/**", "go.mod"]
-      write: ["docs/harness/state/**", "docs/harness/contracts/**", "artifacts/planning/**"]
+      write: ["docs/harness/state/**", "docs/harness/contracts/**", "docs/artifacts/planning/**"]
     shell:
       allow: ["ls", "find", "grep", "git status", "git diff", "go list"]
       deny: ["go test", "go build", "rm", "curl", "ssh"]
@@ -23,7 +23,7 @@ roles:
   generator:
     filesystem:
       read: ["**"]
-      write: ["assigned_module/**", "testdata/**", "artifacts/implementation/**"]
+      write: ["assigned_module/**", "testdata/**", "docs/artifacts/implementation/**"]
       deny: [".env", "**/secrets/**", "docs/harness/contracts/**", "docs/harness/harness.yaml"]
     shell:
       allow:
@@ -58,7 +58,7 @@ roles:
   evaluator:
     filesystem:
       read: ["**"]
-      write: ["artifacts/qa/**", "docs/harness/state/QA_REPORT.md"]
+      write: ["docs/artifacts/qa/**", "docs/harness/state/QA_REPORT.md"]
       deny: ["internal/**", "cmd/**", "pkg/**", "docs/harness/contracts/**"]
     shell:
       allow:
@@ -88,7 +88,7 @@ roles:
   integrator:
     filesystem:
       read: ["**"]
-      write: ["internal/**", "cmd/**", "pkg/**", "testdata/**", "docs/harness/state/**", "artifacts/integration/**"]
+      write: ["internal/**", "cmd/**", "pkg/**", "testdata/**", "docs/harness/state/**", "docs/artifacts/integration/**"]
       deny: [".env", "**/secrets/**"]
     shell:
       allow:

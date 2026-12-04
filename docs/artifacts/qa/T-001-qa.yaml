@@ -1,0 +1,212 @@
+status: passed
+task_id: T-001
+module_id: core-domain
+contract_version: "1.0.0"
+evaluated_at: "2026-12-04"
+evaluator: independent-evaluator
+round: 4
+
+summary: >-
+  聚焦回归确认通过。T003-F-001 已修复：ExecutionBatch.fixtures 恢复为开放字符串，
+  只校验非空和去重，不再套用 ID 正则；真实 execution-plan.yaml 中的路径、glob、
+  目录、中文描述四类取值均可通过 ExecutionPlan.Validate，空值、空白值和重复值
+  仍被拒绝；同批次 contract 依赖仍要求至少一个 fixture，fixture→模块的语义白名单
+  已按 shortcut 注释明确移交 dependency-engine/T-005/AT-03。G1 命令全部通过，
+  core-domain 覆盖率 93.1%，findCycle 100%。T001-F-001～F-006、T002-F-001、
+  T003-F-001 均 resolved；仅剩 F-007、fixture 语义映射、Normalize 接入和
+  CR-001 人工确认等 deferred/external 项。总分 97，无 critical/high。
+
+checks_run:
+  - id: gofmt
+    command: "gofmt -l ."
+    exit_code: 0
+    result: "无输出"
+  - id: build
+    command: "go build ./..."
+    exit_code: 0
+    result: "通过，无输出"
+  - id: vet
+    command: "go vet ./..."
+    exit_code: 0
+    result: "通过，无输出"
+  - id: unit
+    command: "go test -count=1 ./..."
+    exit_code: 0
+    result: "ok harnfac/internal/domain 0.012s"
+  - id: race
+    command: "go test -race -count=1 ./..."
+    exit_code: 0
+    result: "ok harnfac/internal/domain 1.073s"
+  - id: coverage
+    command: "go test -cover -count=1 ./..."
+    exit_code: 0
+    result: "coverage: 93.1% of statements"
+  - id: coverage_function
+    command: "go test -coverprofile=/tmp/t001-r4-cover.out ./... && go tool cover -func=/tmp/t001-r4-cover.out | grep -E 'findCycle|total:'"
+    exit_code: 0
+    result: "findCycle 100.0%；total 93.1%"
+  - id: fixture_probe
+    command: "go test -overlay=/tmp/opencode/overlay_r4.json -run TestProbeR4 -v ./internal/domain"
+    exit_code: 0
+    result: |
+      四类真实 fixture 通过：
+        testdata/fixtures/module-map/valid.yaml
+        testdata/llm/requirement-*.json
+        testdata/projects/
+        三个样例项目目标
+      空值 => contract_violation: batches[0].fixtures[0] must not be empty
+      空白值 => contract_violation: batches[0].fixtures[0] must not be empty
+      重复值 => contract_violation: batches[0].fixtures contains duplicate "testdata/projects/"
+      同批次 contract + 路径 fixture => nil
+      同批次 contract 无 fixture => contract_violation: requires a fixture in batch B0
+  - id: project_regression_test
+    command: "go test -run 'TestExecutionPlanAcceptsFilesystemFixtures|TestDependencyGraphAllowsSameBatchContractWithFixture' -v ./internal/domain"
+    exit_code: 0
+    result: "TestExecutionPlanAcceptsFilesystemFixtures PASS；TestDependencyGraphAllowsSameBatchContractWithFixture PASS"
+  - id: entity_port
+    command: "grep -c '^type .* struct' internal/domain/types.go; grep -c '^type .* interface' internal/domain/ports.go; go list -m all"
+    exit_code: 0
+    result: "43/43 实体、10/10 Port；模块仅 harnfac，无第三方依赖"
+  - id: test_integrity
+    command: "grep -rn 't.Skip|SkipNow|os/exec|net/http|github.com|gopkg.in' internal"
+    exit_code: 0
+    result: "无匹配；无跳过、无网络、无伪造测试"
+  - id: hard_fail_scan
+    command: "逐条对照 evaluation-workflow.yaml hard_fails 与 quality-gates.yaml G1 hard_fails"
+    exit_code: 0
+    result: "无 critical/high；无依赖环、无未映射核心需求、无多/无主数据、无跨模块 internal import、无跳过/伪造测试、无密钥/路径穿越产物"
+
+findings:
+  - id: T001-F-001
+    status: resolved
+    severity: medium
+    criterion: "ModuleContract.Validate 校验 consumes[].interface 的 ID 格式"
+    expected: "非法 interface 返回 contract_violation"
+    actual: "已修复并回归通过"
+    evidence: "internal/domain/validate.go:451-457 调用 requireID；上一轮 overlay 探针返回 consumes[0].interface \"Bad Interface\" must match ^[a-z][a-z0-9.-]{1,63}$。"
+    reproduction: "validContracts().Modules[0] 设置 Consumes.Interface=\"Bad Interface\"，调用 Validate()。"
+    suggested_fix: "保持现状。"
+
+  - id: T001-F-002
+    status: resolved
+    severity: medium
+    criterion: "ContractSet.Validate 拒绝 emits/accepts 中不存在的事件，且不误伤无 Events 的契约集"
+    expected: "缺失事件引用返回 contract_violation；合法引用和空 Events 通过"
+    actual: "已修复并回归通过"
+    evidence: "internal/domain/validate.go:592-603；上一轮探针覆盖缺失 emits、缺失 accepts、合法引用、空 Events。"
+    reproduction: "validContracts() 设置 Modules[0].Emits=[]string{\"missing.event\"}，调用 ContractSet.Validate()。"
+    suggested_fix: "保持现状。"
+
+  - id: T001-F-003
+    status: resolved
+    severity: medium
+    criterion: "HarnessDraft 要求 ModuleMap.Modules 与 DependencyGraph.Nodes 双向一致"
+    expected: "缺失模块和多余节点均被拒绝"
+    actual: "已修复并回归通过"
+    evidence: "internal/domain/validate.go:1078-1089；探针返回 module \"user-module\" is missing from dependency graph 与 dependency graph node \"ghost-module\" is missing from module map。"
+    reproduction: "validDraft() 删除 user-module 的 node/edge/batch 或加入 ghost-module 节点，调用 Validate()。"
+    suggested_fix: "保持现状。"
+
+  - id: T001-F-004
+    status: resolved
+    severity: medium
+    criterion: "AT-03 同批次 contract 依赖要求该批次存在 fixture"
+    expected: "无 fixture 被拒绝；fixture 非空时通过"
+    actual: "已修复并回归通过；模块级语义白名单按 shortcut 注释移交 T-005/AT-03"
+    evidence: "internal/domain/validate.go:729-739；探针确认无 fixture 被拒绝、路径 fixture 通过。"
+    reproduction: "validGraph() 将 user-module/order-module 放入同一 B0，edge 为 DependencyContract，分别设置 Fixtures 为空和路径值。"
+    suggested_fix: "T-005/AT-03 补 fixture→module 的语义白名单。"
+
+  - id: T001-F-005
+    status: resolved
+    severity: low
+    criterion: "Options.MaxParallel 默认值 3，0 在边界处归一化"
+    expected: "Normalize 将 0 转为 3，保留显式 1..8"
+    actual: "Normalize 已实现并测试；Validate 仍接受 0，需 CLI/Pipeline 调用 Normalize"
+    evidence: "internal/domain/types.go:207-217；internal/domain/validate_test.go:73-80。"
+    reproduction: "Options{OutDir:\"/tmp/out\"}.Normalize().MaxParallel == 3。"
+    suggested_fix: "T-010 app/CLI 边界显式调用 Normalize。"
+
+  - id: T001-F-006
+    status: resolved
+    severity: low
+    criterion: "CR-001 有独立记录、影响分析，状态与人工批准状态一致"
+    expected: "批准前保持 under_review，批准后记录 Human 批准"
+    actual: "顶层 status=under_review，与 approval.status=pending_confirmation 一致；Human 确认仍未完成"
+    evidence: "docs/artifacts/changes/CR-001.yaml:3 status: under_review；:6-9 approval.authority=human、status=pending_confirmation。"
+    reproduction: "cat docs/artifacts/changes/CR-001.yaml。"
+    suggested_fix: "进入 B1 契约冻结前由 Human 确认；按指示不计入 T-001 blocker。"
+
+  - id: T001-F-007
+    status: deferred
+    severity: low
+    criterion: "产物内容中的绝对路径/密钥/占位符扫描由 generator-engine 在 AT-12 闭环"
+    expected: "T-009 实现 Artifact.Content 扫描并保留回归测试"
+    actual: "HANDOFF 已记录移交；domain 不做内容扫描"
+    evidence: "docs/harness/state/HANDOFF.md:37；internal/domain/validate.go:930-982 仍只校验路径元数据。"
+    reproduction: "检查 HANDOFF Known Issues，并在 T-009 的 AT-12 测试中验证。"
+    suggested_fix: "T-009 必须实现，G2/G3 前不得遗漏。"
+
+  - id: T002-F-001
+    status: resolved
+    severity: low
+    criterion: "DAG 环检测测试应真实执行 findCycle"
+    expected: "cycle 测试触发 dependency cycle；findCycle 覆盖率恢复"
+    actual: "已修复：cycle 批次补 Fixtures，findCycle 覆盖率 100%"
+    evidence: "internal/domain/validate_test.go:356-361；go tool cover -func 显示 findCycle 100.0%。"
+    reproduction: "go test -run 'TestDependencyGraphValidate/cycle' -v ./internal/domain。"
+    suggested_fix: "保持现状。"
+
+  - id: T003-F-001
+    status: resolved
+    severity: high
+    criterion: "ExecutionBatch.fixtures 遵循 global-schema 的开放 []string，不无 CR 收窄为 ID"
+    expected: "路径、glob、目录、中文描述等真实 fixture 通过；空值/重复值被拒绝"
+    actual: "已修复：fixtures 只做非空和去重校验，不再套用 ID 正则；四类真实取值均通过"
+    evidence: |
+      internal/domain/validate.go:651-653 仅调用 requireUnique(field+".fixtures", batch.Fixtures)；
+      已删除 fixtures 的 requireID。
+      TestExecutionPlanAcceptsFilesystemFixtures 覆盖：
+        testdata/fixtures/module-map/valid.yaml
+        testdata/llm/requirement-*.json
+        testdata/projects/
+        三个样例项目目标
+      独立 overlay 探针同样 PASS；空值/空白/重复分别返回 contract_violation。
+    reproduction: "构造 ExecutionPlan{Batches: []ExecutionBatch{{ID:\"B1\", Modules:[]string{\"requirement-engine\",\"contract-engine\"}, Entry:[]string{\"x\"}, Exit:[]string{\"y\"}, Fixtures:[]string{\"testdata/fixtures/module-map/valid.yaml\",\"testdata/llm/requirement-*.json\",\"testdata/projects/\",\"三个样例项目目标\"}}}}，调用 Validate()，返回 nil。"
+    suggested_fix: "已修复；T-005/AT-03 再补 fixture→module 语义白名单。"
+
+open_deferred:
+  - id: T005-AT03-FOLLOWUP
+    status: deferred
+    owner: dependency-engine / T-005
+    item: "fixture→module 语义白名单：当前同批次 contract 依赖只要求批次有非空 fixture，具体映射由 T-005/AT-03 实现"
+    evidence: "internal/domain/validate.go:732-735 shortcut 注释"
+  - id: T001-F-007
+    status: deferred
+    owner: generator-engine / T-009
+    item: "Artifact.Content 的绝对路径/密钥/占位符扫描，由 AT-12 闭环"
+  - id: T001-F-005-INTEGRATION
+    status: deferred
+    owner: app / T-010
+    item: "在 CLI/Pipeline 边界调用 Options.Normalize，避免 0 进入下游"
+  - id: CR-001
+    status: external_pending
+    owner: Human
+    item: "确认或回退 CR-001；按指示不计入本轮 B1 blocker，但进入契约冻结前必须处理"
+
+score:
+  total: 97
+  dimensions:
+    requirement_coverage: 20
+    module_boundary_quality: 15
+    contract_completeness: 20
+    data_flow_consistency: 15
+    dependency_and_parallelism: 9
+    agent_capability_matching: 9
+    testability_and_recoverability: 9
+
+next_action: >-
+  T-001 可以标记 accepted：代码、G1、契约与聚焦回归均通过，T003-F-001 已 resolved，
+  无 critical/high。进入 B1 前由 Human 独立确认 CR-001（不计入本轮 blocker）；
+  T-005/AT-03 补 fixture→module 语义白名单，T-009 的 AT-12 补 Artifact.Content
+  扫描，T-010 在 CLI/Pipeline 边界调用 Options.Normalize。无需回滚 T-001。

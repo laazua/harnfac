@@ -12,8 +12,8 @@ governance:
 
 conventions:
   ids:
-    pattern: '^[a-z][a-z0-9-]{1,63}$'
-    note: 模块、能力、问题、契约均使用该格式
+    pattern: '^[a-z][a-z0-9.-]{1,63}$'
+    note: 模块与能力优先使用连字符；接口 ID 可使用点号（如 order.create）
   timestamps:
     format: RFC3339 UTC
     example: "2026-12-04T10:00:00Z"

@@ -1,0 +1,31 @@
+{
+  "project": {
+    "name": "unknown-app",
+    "type": "unknown",
+    "summary": "Goal is too vague to determine a concrete product."
+  },
+  "capabilities": [
+    {
+      "id": "core-workflow",
+      "name": "Core workflow",
+      "description": "Provide a primary user workflow once clarified.",
+      "confidence": "assumed",
+      "source": "assumed from vague goal"
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "goal-unclear",
+      "statement": "The project goal lacks domain and user details.",
+      "impact": "high"
+    }
+  ],
+  "questions": [
+    {
+      "id": "target-users",
+      "text": "Who are the target users and what core problem should the product solve?",
+      "blocking": true,
+      "impact": "critical"
+    }
+  ]
+}

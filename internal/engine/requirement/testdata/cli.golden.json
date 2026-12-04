@@ -1,0 +1,16 @@
+{
+  "project": {
+    "name": "report-cli",
+    "type": "cli",
+    "summary": "A CLI tool that generates reports from input files."
+  },
+  "capabilities": [
+    {
+      "id": "report-generate",
+      "name": "Generate report",
+      "description": "Generate a report from an input file.",
+      "confidence": "confirmed",
+      "source": "goal: generate reports from files"
+    }
+  ]
+}

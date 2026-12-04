@@ -1,0 +1,33 @@
+cr_id: CR-001
+title: 允许接口 ID 使用点号
+status: accepted
+requested_by: T-001 core-domain
+created_at: "2026-12-04"
+approval:
+  authority: human
+  status: approved
+  approved_at: "2026-12-04"
+  note: Human 已批准保留点号接口 ID；global-schema 与 domain 校验同步生效。
+
+problem: |
+  global-schema.yaml 的 id 正则为 ^[a-z][a-z0-9-]{1,63}$，不允许点号。
+  但接口 ID 的示例与 Port 命名使用 order.create、requirement.analyzer 形式，
+  导致任何符合接口命名惯例的契约都无法通过校验。
+
+change: |
+  将 id 正则调整为 ^[a-z][a-z0-9.-]{1,63}$。
+  模块、能力、实体仍优先使用连字符；接口 ID 可使用点号。
+  仍然禁止大写、空格、斜杠、路径穿越。
+
+impact:
+  - internal/domain/validate.go 的 idPattern 同步调整
+  - 现有契约与测试使用 order.create / user.get 均通过
+  - 不影响模块 ID、数据所有权、批次 ID 的既有约束
+
+verification:
+  - go test ./... 通过
+  - go test -race ./... 通过
+  - 43/43 全局实体类型覆盖不变
+
+rollback: |
+  将两处正则恢复为 ^[a-z][a-z0-9-]{1,63}$，并把接口 ID 改为连字符形式。

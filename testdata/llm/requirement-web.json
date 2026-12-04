@@ -1,0 +1,27 @@
+{
+  "project": {
+    "name": "task-board",
+    "type": "web",
+    "summary": "A web task board for creating, tracking, and completing tasks."
+  },
+  "capabilities": [
+    {
+      "id": "task-create",
+      "name": "Create task",
+      "description": "Users can create tasks with title and status.",
+      "confidence": "confirmed",
+      "source": "goal: users can create and track tasks"
+    },
+    {
+      "id": "task-track",
+      "name": "Track task status",
+      "description": "Users can view and update task status.",
+      "confidence": "confirmed",
+      "source": "goal: users can create and track tasks"
+    }
+  ],
+  "non_functional": [],
+  "rules": [],
+  "assumptions": [],
+  "questions": []
+}

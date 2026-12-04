@@ -72,7 +72,7 @@ hard_fails:
   - 测试被跳过、伪造或未实际执行
 
 report:
-  path: artifacts/qa/<task-id>-qa.yaml
+  path: docs/artifacts/qa/<task-id>-qa.yaml
   required_fields:
     - status
     - contract_version

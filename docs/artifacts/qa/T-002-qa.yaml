@@ -1,0 +1,205 @@
+status: passed
+task_id: T-002
+module_id: requirement-engine
+contract_version: "1.0.0"
+evaluated_at: "2026-12-04"
+evaluator: independent-evaluator
+round: 2
+
+summary: >-
+  复验通过。T002-F-001~F-004 原问题已修复：confirmed NFR/Rule 改为基于 goal/constraints
+  token 证据的 checkConfirmedText 校验，不再依赖恒真的 hasUserEvidence，也不再忽略
+  checkConfirmedSource；新增 hasArchitectureUnknown，在 project type unknown 或存在
+  high/critical assumption 时强制 blocking question；isVagueGoal 阈值由 <=3 调整为 <=2，
+  短明确目标不再误拒；新增测试覆盖对应场景。G1 命令全部通过，race 通过，requirement 覆盖率
+  89.9%。独立 overlay 探针确认 F-001/F-002/F-003 主场景已修复。残留两个 medium 缺口：
+  confirmed 文本证据为启发式 token 匹配，存在 goal-token 重用绕过；架构未知项 blocking 仅覆盖
+  unknown type/high-critical assumption，未覆盖已知类型且无高危假设但仍缺架构关键信息的场景。
+  无 critical/high hard fail，分数 92，T-002 可标记 accepted。
+
+checks_run:
+  - id: gofmt
+    command: "gofmt -l ."
+    exit_code: 0
+    result: "无输出"
+  - id: vet
+    command: "go vet ./..."
+    exit_code: 0
+    result: "通过，无输出"
+  - id: test
+    command: "go test -count=1 ./..."
+    exit_code: 0
+    result: |
+      ok  	harnfac/internal/domain	0.011s
+      ok  	harnfac/internal/engine/requirement	0.006s
+  - id: race
+    command: "go test -race -count=1 ./..."
+    exit_code: 0
+    result: |
+      ok  	harnfac/internal/domain	1.082s
+      ok  	harnfac/internal/engine/requirement	1.057s
+  - id: cover
+    command: "go test -cover -count=1 ./..."
+    exit_code: 0
+    result: |
+      ok  	harnfac/internal/domain	0.024s	coverage: 93.1% of statements
+      ok  	harnfac/internal/engine/requirement	0.018s	coverage: 89.9% of statements
+  - id: cover_requirement_detail
+    command: "go test -coverprofile=/tmp/req_cover2.out ./internal/engine/requirement/... && go tool cover -func=/tmp/req_cover2.out"
+    exit_code: 0
+    result: |
+      ok  	harnfac/internal/engine/requirement	0.013s	coverage: 89.9% of statements
+      harnfac/internal/engine/requirement/analyzer.go:38:	New			100.0%
+      harnfac/internal/engine/requirement/analyzer.go:46:	Analyze			100.0%
+      harnfac/internal/engine/requirement/analyzer.go:71:	request			81.8%
+      harnfac/internal/engine/requirement/analyzer.go:106:	parseResponse		100.0%
+      harnfac/internal/engine/requirement/analyzer.go:123:	ensureEOF		83.3%
+      harnfac/internal/engine/requirement/analyzer.go:133:	normalize		83.3%
+      harnfac/internal/engine/requirement/analyzer.go:153:	validateBusinessRules	87.5%
+      harnfac/internal/engine/requirement/analyzer.go:181:	checkConfirmedSource	88.9%
+      harnfac/internal/engine/requirement/analyzer.go:197:	checkConfirmedText	100.0%
+      harnfac/internal/engine/requirement/analyzer.go:207:	hasTextEvidence		90.9%
+      harnfac/internal/engine/requirement/analyzer.go:225:	evidenceTokens		94.1%
+      harnfac/internal/engine/requirement/analyzer.go:252:	hasArchitectureUnknown	83.3%
+      harnfac/internal/engine/requirement/analyzer.go:264:	isVagueGoal		88.0%
+      harnfac/internal/engine/requirement/analyzer.go:304:	hasBlockingQuestion	100.0%
+      total:							(statements)		89.9%
+  - id: overlay_probe
+    command: "go test -overlay=/tmp/opencode/overlay_t002.json -run TestProbeT002 -v ./internal/engine/requirement"
+    exit_code: 0
+    result: |
+      === RUN   TestProbeT002F001_ConfirmedNFRNoEvidenceRejected
+      --- PASS: TestProbeT002F001_ConfirmedNFRNoEvidenceRejected (0.00s)
+      === RUN   TestProbeT002F001_ConfirmedRuleNoEvidenceRejected
+      --- PASS: TestProbeT002F001_ConfirmedRuleNoEvidenceRejected (0.00s)
+      === RUN   TestProbeT002F001_TokenOverlapBypass
+      --- PASS: TestProbeT002F001_TokenOverlapBypass (0.00s)
+      === RUN   TestProbeT002F002_UnknownTypeNoBlockingRejected
+      --- PASS: TestProbeT002F002_UnknownTypeNoBlockingRejected (0.00s)
+      === RUN   TestProbeT002F002_HighAssumptionNoBlockingRejected
+      --- PASS: TestProbeT002F002_HighAssumptionNoBlockingRejected (0.00s)
+      === RUN   TestProbeT002F002_KnownTypeNoHighAssumptionNoBlockingAccepted
+      --- PASS: TestProbeT002F002_KnownTypeNoHighAssumptionNoBlockingAccepted (0.00s)
+      === RUN   TestProbeT002F003_ShortClearGoalAccepted
+      --- PASS: TestProbeT002F003_ShortClearGoalAccepted (0.00s)
+      === RUN   TestProbeT002F003_TwoWordGoalStillVague
+      --- PASS: TestProbeT002F003_TwoWordGoalStillVague (0.00s)
+      PASS
+      ok  	harnfac/internal/engine/requirement	0.005s
+  - id: import_boundary
+    command: "rg -n '\"harnfac/internal/' internal/engine/requirement"
+    exit_code: 0
+    result: "仅见 internal/domain 导入（analyzer.go:13, analyzer_test.go:11,12）；无跨模块 internal import"
+  - id: test_integrity
+    command: "rg -n 't\\.Skip|SkipNow|TODO.*skip|// skip' internal/engine/requirement"
+    exit_code: 1
+    result: "无匹配；未发现跳过测试"
+  - id: dependency_check
+    command: "cat go.mod"
+    exit_code: 0
+    result: "module harnfac, go 1.27；无第三方依赖"
+
+findings:
+  - id: T002-F-001
+    status: resolved
+    severity: high
+    criterion: "用户未明确提出的内容不得标记为 confirmed（module contract constraint）；未确认内容标记为 confirmed（sprint failure_criteria）"
+    expected: "Analyzer 拒绝无用户证据的 confirmed NFR/Rule。"
+    actual: "已修复。confirmed NFR/Rule 通过 checkConfirmedText 基于 goal/constraints token 证据校验；无证据返回 validation_failed。"
+    evidence: |
+      analyzer.go:162-170 对 NFR/Rule 调用 checkConfirmedText；197-223 实现 token 证据匹配；不再有恒真 hasUserEvidence。
+      测试：TestAnalyzeRejectsConfirmedNFRWithoutEvidence、TestAnalyzeRejectsConfirmedRuleWithoutEvidence、TestAnalyzeAllowsConfirmedNFRWithEvidence。
+      overlay: TestProbeT002F001_ConfirmedNFRNoEvidenceRejected PASS, TestProbeT002F001_ConfirmedRuleNoEvidenceRejected PASS。
+    reproduction: "运行 TestAnalyzeRejectsConfirmedNFRWithoutEvidence / TestAnalyzeRejectsConfirmedRuleWithoutEvidence。"
+    suggested_fix: "保持现状；后续可考虑更强的语义证据校验（见 T002-F-005）。"
+
+  - id: T002-F-002
+    status: resolved
+    severity: medium
+    criterion: "影响架构的未知项必须进入 questions，并标记 blocking（module contract constraint）；影响架构的未知项未标记 blocking（sprint failure_criteria）"
+    expected: "Analyzer 对架构影响未知项有确定性兜底，强制 blocking question。"
+    actual: "已部分修复并显著改善：hasArchitectureUnknown 在 project type unknown 或存在 high/critical assumption 时强制 blocking question。"
+    evidence: |
+      analyzer.go:172-177,252-262。
+      测试：TestAnalyzeArchitectureUnknownRequiresBlockingQuestion。
+      overlay: TestProbeT002F002_UnknownTypeNoBlockingRejected PASS, TestProbeT002F002_HighAssumptionNoBlockingRejected PASS。
+    reproduction: "运行 TestAnalyzeArchitectureUnknownRequiresBlockingQuestion。"
+    suggested_fix: "保持现状；残留场景见 T002-F-006。"
+
+  - id: T002-F-003
+    status: resolved
+    severity: low
+    criterion: "模糊目标能产出 blocking question（success_criteria）；合法短目标不应被误拒"
+    expected: "短但明确的目标不应被长度阈值误判为 vague。"
+    actual: "已修复。isVagueGoal 长度阈值由 <=3 调整为 <=2。"
+    evidence: |
+      analyzer.go:270-272。
+      测试：TestAnalyzeShortClearGoalNotRejectedAsVague。
+      overlay: TestProbeT002F003_ShortClearGoalAccepted PASS, TestProbeT002F003_TwoWordGoalStillVague PASS。
+    reproduction: "运行 TestAnalyzeShortClearGoalNotRejectedAsVague。"
+    suggested_fix: "保持现状。"
+
+  - id: T002-F-004
+    status: resolved
+    severity: low
+    criterion: "测试覆盖关键失败路径与契约约束"
+    expected: "补充 F-001/F-002/F-003 对应失败路径测试。"
+    actual: "已修复。新增 confirmed NFR/rule 无证据拒绝、有证据通过、架构未知项无 blocking question 拒绝、短明确目标通过等测试。"
+    evidence: "analyzer_test.go 新增 TestAnalyzeRejectsConfirmedNFRWithoutEvidence、TestAnalyzeRejectsConfirmedRuleWithoutEvidence、TestAnalyzeAllowsConfirmedNFRWithEvidence、TestAnalyzeArchitectureUnknownRequiresBlockingQuestion、TestAnalyzeShortClearGoalNotRejectedAsVague；覆盖率 89.9%。"
+    reproduction: "go test -count=1 ./internal/engine/requirement/... -v"
+    suggested_fix: "保持现状；可补充 T002-F-005/F-006 残留场景测试。"
+
+  - id: T002-F-005
+    status: open
+    severity: medium
+    criterion: "用户未明确提出的内容不得标记为 confirmed（module contract constraint）"
+    expected: "confirmed NFR/Rule 的证据校验应能抵抗简单的 goal-token 重用绕过。"
+    actual: >-
+      checkConfirmedText 使用 token 启发式：文本中任一 >=5 字符 token 命中 goal/constraints，
+      或 >=2 个 token 命中即视为有证据。fabricated confirmed NFR 可通过复用 goal 中的长 token 绕过。
+      这比修复前（恒真）显著改善，但仍是确定性约束的残留缺口。
+    evidence: |
+      analyzer.go:207-223 hasTextEvidence/token 匹配逻辑。
+      overlay: TestProbeT002F001_TokenOverlapBypass PASS（输入 goal="Build a backend API for orders"，confirmed NFR="Orders must be stored in blockchain ledger" 被接受，因为 "orders" 命中）。
+    reproduction: |
+      用 overlay 探针或等价输入：goal="Build a backend API for orders"，LLM 返回 confirmed NFR
+      {"id":"n1","category":"storage","requirement":"Orders must be stored in blockchain ledger","confidence":"confirmed"}；
+      Analyze 当前返回成功。
+    suggested_fix: >-
+      增强证据校验：要求多个关键 token 命中且覆盖 claim 主体，或要求 NFR/Rule 在 confirmed 时提供
+      可追溯 source（需 schema/CR 支持），或对 confirmed NFR/Rule 做更严格的子串/短语证据匹配。
+
+  - id: T002-F-006
+    status: open
+    severity: medium
+    criterion: "影响架构的未知项必须进入 questions，并标记 blocking（module contract constraint）"
+    expected: "已知 project type、无 high/critical assumption 但仍存在架构影响未知项时，也应有 blocking question 兜底。"
+    actual: >-
+      hasArchitectureUnknown 仅在 project type unknown 或存在 high/critical assumption 时返回 true。
+      已知类型、低影响假设、无 blocking question 的规格可通过，即使架构关键未知项未显式表达。
+    evidence: |
+      analyzer.go:252-262。
+      overlay: TestProbeT002F002_KnownTypeNoHighAssumptionNoBlockingAccepted PASS（backend + low assumption + 无 blocking question 被接受）。
+    reproduction: |
+      goal="Build an order management backend for small shops"，spec 为已知 backend、仅 low assumption、
+      无 blocking question；Analyze 当前返回成功。
+    suggested_fix: >-
+      增加更细的确定性规则：例如已知 backend/web/fullstack 但缺少认证/数据存储/部署等关键假设或问题时，
+      要求至少一个 blocking question；或要求 LLM 输出的 assumptions/questions 覆盖架构维度清单。
+
+score:
+  total: 92
+  dimensions:
+    requirement_coverage: 19
+    module_boundary_quality: 14
+    contract_completeness: 18
+    data_flow_consistency: 13
+    dependency_and_parallelism: 10
+    agent_capability_matching: 9
+    testability_and_recoverability: 9
+
+next_action: >-
+  T-002 可标记 accepted。原 T002-F-001~F-004 已修复并通过独立复验；无 critical/high，
+  G1 命令全部通过，覆盖率 89.9%。残留 T002-F-005（confirmed token 证据启发式可被 goal-token 重用绕过）
+  与 T002-F-006（架构未知项 blocking 兜底未覆盖已知类型+低危假设场景）为 medium 缺口，建议在后续
+  requirement-engine 增强或契约澄清时处理；不阻塞 T-002 acceptance。

@@ -1,0 +1,28 @@
+modules:
+  - id: core-domain
+    responsibility: Define shared domain types and ports.
+    scope: [cap-domain]
+    owns: [DomainModel]
+    provides:
+      - id: domain.types
+        kind: data
+        description: Shared domain types
+    consumes: []
+    dependencies: []
+    deliverables: [internal/domain package]
+    acceptance: [go test ./internal/domain passes]
+  - id: requirement-engine
+    responsibility: Convert goal into requirement spec.
+    scope: [cap-requirement]
+    owns: [RequirementSpec]
+    provides:
+      - id: requirement.analyzer
+        kind: data
+        description: Requirement analyzer
+    consumes:
+      - module: core-domain
+        interface: domain.types
+        type: compile
+    dependencies: [core-domain]
+    deliverables: [internal/engine/requirement package]
+    acceptance: [requirement tests pass]

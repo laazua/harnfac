@@ -1,0 +1,45 @@
+T-001 core-domain self-check (round 4: fixture contract regression fixed)
+date: 2026-12-04
+go: go1.27.1 linux/amd64
+
+$ gofmt -l .
+(no output)
+
+$ go vet ./...
+(no output, exit 0)
+
+$ go build ./...
+(no output, exit 0)
+
+$ go test -count=1 ./...
+ok  \tharnfac/internal/domain\t0.014s
+
+$ go test -race -count=1 ./...
+ok  \tharnfac/internal/domain\t1.093s
+
+$ go test -cover -count=1 ./...
+ok  \tharnfac/internal/domain\tcoverage: 93.1% of statements
+
+$ go tool cover -func -> findCycle
+harnfac/internal/domain/validate.go:746: findCycle 100.0%
+
+$ go list -m all
+harnfac
+
+Contract decisions:
+- ExecutionBatch.fixtures 保持 []string 的开放语义（路径、glob、描述），
+  不再套用 ID 正则；仅要求非空且不重复。
+- 同批次 contract 依赖要求该批次至少有一个 fixture；fixture 与模块的
+  语义映射由 dependency-engine/AT-03 在 T-005 落实，domain 不猜测。
+- 新增真实 execution-plan 取值回归测试（路径、glob、目录、中文描述）。
+
+QA findings addressed:
+- T001-F-001 consumes[].interface id 校验
+- T001-F-002 emits/accepts 事件引用校验
+- T001-F-003 ModuleMap 与 DependencyGraph 节点一致性
+- T001-F-004 同批次 contract 依赖要求非空 fixtures（语义白名单移交 T-005）
+- T001-F-005 Options.Normalize 默认并行度 3
+- T001-F-006 CR-001 状态 under_review，等待 Human 确认
+- T001-F-007 产物内容扫描移交 generator-engine，记录于 HANDOFF
+- T002-F-001 cycle 测试补 fixtures，findCycle 覆盖率 100%
+- T003-F-001 撤销 fixtures 的 ID 限制，修复合法路径/glob 被误伤

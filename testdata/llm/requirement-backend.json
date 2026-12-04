@@ -1,0 +1,40 @@
+{
+  "project": {
+    "name": "order-api",
+    "type": "backend",
+    "summary": "A backend API for managing orders."
+  },
+  "capabilities": [
+    {
+      "id": "order-create",
+      "name": "Create order",
+      "description": "Clients can create orders through an API.",
+      "confidence": "confirmed",
+      "source": "goal: manage orders through API"
+    },
+    {
+      "id": "order-query",
+      "name": "Query order",
+      "description": "Clients can query existing orders.",
+      "confidence": "confirmed",
+      "source": "goal: manage orders through API"
+    }
+  ],
+  "non_functional": [
+    {
+      "id": "api-auth",
+      "category": "security",
+      "requirement": "API requests require authentication.",
+      "confidence": "inferred"
+    }
+  ],
+  "rules": [],
+  "assumptions": [
+    {
+      "id": "single-tenant",
+      "statement": "Initial deployment is single-tenant.",
+      "impact": "medium"
+    }
+  ],
+  "questions": []
+}

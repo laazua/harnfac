@@ -88,3 +88,10 @@
 - 背景：Generator 自评存在宽容偏差。
 - 决定：Evaluator 独立于 Generator，只读代码，按契约和证据验收。
 - 后果：质量更可靠；需要额外评估成本。
+
+## ADR-013 ID 允许点号（CR-001）
+
+- 状态：accepted（2026-12-04 Human 批准）
+- 背景：T-001 实现时发现全局 `id` 正则不允许点号，但接口 ID 约定使用 `order.create`、`requirement.analyzer` 这类形式，导致契约自相矛盾。
+- 决定：ID 正则调整为 `^[a-z][a-z0-9.-]{1,63}$`。模块与能力仍优先使用连字符；接口 ID 可使用点号。
+- 后果：契约可表达点号命名；仍禁止大写、空格、斜杠和路径穿越。批准记录见 `docs/artifacts/changes/CR-001.yaml`。
