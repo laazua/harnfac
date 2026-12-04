@@ -169,7 +169,7 @@ func validateBusinessRules(in domain.GoalInput, spec domain.RequirementSpec) err
 			return err
 		}
 	}
-	if hasArchitectureUnknown(spec) && !hasBlockingQuestion(spec.Questions) {
+	if hasArchitectureUnknown(spec, in) && !hasBlockingQuestion(spec.Questions) {
 		return domain.NewError(domain.CodeValidationFailed, "architecture-impacting unknowns must produce at least one blocking question")
 	}
 	if isVagueGoal(in.Goal) && !hasBlockingQuestion(spec.Questions) {
@@ -214,10 +214,18 @@ func hasTextEvidence(in domain.GoalInput, text string) bool {
 	for _, t := range tokens {
 		if strings.Contains(haystack, t) {
 			matches++
-			if matches >= 2 || len([]rune(t)) >= 5 {
-				return true
-			}
 		}
+	}
+	if matches >= 2 {
+		return true
+	}
+	// Allow single strong match only when the claim is mostly covered by goal/constraints.
+	if matches == 1 && len(tokens) == 1 {
+		return true
+	}
+	normalizedClaim := strings.Join(tokens, " ")
+	if len([]rune(normalizedClaim)) >= 12 && strings.Contains(strings.Join(evidenceTokens(haystack), " "), normalizedClaim) {
+		return true
 	}
 	return false
 }
@@ -249,7 +257,7 @@ func evidenceTokens(text string) []string {
 	return tokens
 }
 
-func hasArchitectureUnknown(spec domain.RequirementSpec) bool {
+func hasArchitectureUnknown(spec domain.RequirementSpec, in domain.GoalInput) bool {
 	if spec.Project.Type == domain.ProjectTypeUnknown {
 		return true
 	}
@@ -258,7 +266,61 @@ func hasArchitectureUnknown(spec domain.RequirementSpec) bool {
 			return true
 		}
 	}
+	switch spec.Project.Type {
+	case domain.ProjectTypeBackend, domain.ProjectTypeWeb, domain.ProjectTypeFullstack, domain.ProjectTypeMobile, domain.ProjectTypeDesktop:
+		if !hasArchitectureSignal(spec, in) {
+			return true
+		}
+	default:
+	}
 	return false
+}
+
+func hasArchitectureSignal(spec domain.RequirementSpec, in domain.GoalInput) bool {
+	var b strings.Builder
+	b.WriteString(in.Goal)
+	b.WriteByte('\n')
+	b.WriteString(strings.Join(in.Constraints, "\n"))
+	b.WriteByte('\n')
+	b.WriteString(spec.Project.Summary)
+	b.WriteByte('\n')
+	for _, a := range spec.Assumptions {
+		b.WriteString(a.Statement)
+		b.WriteByte('\n')
+	}
+	for _, q := range spec.Questions {
+		b.WriteString(q.Text)
+		b.WriteByte('\n')
+	}
+	for _, c := range spec.Capabilities {
+		b.WriteString(c.Description)
+		b.WriteByte('\n')
+	}
+	for _, n := range spec.NonFunctional {
+		b.WriteString(n.Requirement)
+		b.WriteByte('\n')
+	}
+	for _, r := range spec.Rules {
+		b.WriteString(r.Statement)
+		b.WriteByte('\n')
+	}
+	hay := strings.ToLower(b.String())
+	groups := [][]string{
+		{"auth", "authentication", "login", "oauth", "jwt", "permission", "鉴权", "认证", "登录"},
+		{"database", "postgres", "mysql", "sqlite", "mongo", "redis", "storage", "persist", "数据库", "存储"},
+		{"deploy", "deployment", "docker", "kubernetes", "k8s", "cloud", "server", "host", "infra", "部署", "服务器"},
+		{"api", "rest", "grpc", "graphql", "http", "https", "endpoint", "接口", "服务"},
+	}
+	hits := 0
+	for _, g := range groups {
+		for _, kw := range g {
+			if strings.Contains(hay, kw) {
+				hits++
+				break
+			}
+		}
+	}
+	return hits >= 1
 }
 
 func isVagueGoal(goal string) bool {

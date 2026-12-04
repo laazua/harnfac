@@ -40,7 +40,6 @@
 
 ## Known Issues
 
-- T002-F-005/006（medium, open）：requirement-engine confirmed 文本证据与架构未知项兜底仍为启发式。
 - T005-F-002（medium, open_accepted）：DataFlowGraph 仍包含 compile/contract 开发依赖语义，非纯运行时流。
 - T006-F-004（low, open）：module-contracts 未显式记录 `ModuleDecomposer.Decompose` 签名含 `RequirementSpec`（代码/schema 已同步）。
 - pkg/schema 与 generator 输出为 MVP 派生格式，后续可按产品契约进一步收紧。

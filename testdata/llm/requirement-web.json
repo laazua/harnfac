@@ -22,6 +22,12 @@
   ],
   "non_functional": [],
   "rules": [],
-  "assumptions": [],
+  "assumptions": [
+    {
+      "id": "a1",
+      "statement": "Tasks will be persisted in a database",
+      "impact": "medium"
+    }
+  ],
   "questions": []
 }

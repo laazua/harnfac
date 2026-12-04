@@ -150,42 +150,24 @@ findings:
     suggested_fix: "保持现状；可补充 T002-F-005/F-006 残留场景测试。"
 
   - id: T002-F-005
-    status: open
+    status: resolved
     severity: medium
     criterion: "用户未明确提出的内容不得标记为 confirmed（module contract constraint）"
     expected: "confirmed NFR/Rule 的证据校验应能抵抗简单的 goal-token 重用绕过。"
-    actual: >-
-      checkConfirmedText 使用 token 启发式：文本中任一 >=5 字符 token 命中 goal/constraints，
-      或 >=2 个 token 命中即视为有证据。fabricated confirmed NFR 可通过复用 goal 中的长 token 绕过。
-      这比修复前（恒真）显著改善，但仍是确定性约束的残留缺口。
-    evidence: |
-      analyzer.go:207-223 hasTextEvidence/token 匹配逻辑。
-      overlay: TestProbeT002F001_TokenOverlapBypass PASS（输入 goal="Build a backend API for orders"，confirmed NFR="Orders must be stored in blockchain ledger" 被接受，因为 "orders" 命中）。
-    reproduction: |
-      用 overlay 探针或等价输入：goal="Build a backend API for orders"，LLM 返回 confirmed NFR
-      {"id":"n1","category":"storage","requirement":"Orders must be stored in blockchain ledger","confidence":"confirmed"}；
-      Analyze 当前返回成功。
-    suggested_fix: >-
-      增强证据校验：要求多个关键 token 命中且覆盖 claim 主体，或要求 NFR/Rule 在 confirmed 时提供
-      可追溯 source（需 schema/CR 支持），或对 confirmed NFR/Rule 做更严格的子串/短语证据匹配。
+    actual: "已修复。hasTextEvidence 不再接受单个>=5字符 token 即通过；要求>=2 token 命中，或单 token claim 全覆盖，或归一化 claim 短语在证据中出现。"
+    evidence: "internal/engine/requirement/analyzer.go hasTextEvidence；回归测试 TestAnalyzeRejectsConfirmedNFRTokenOverlapBypass PASS。"
+    reproduction: "go test ./internal/engine/requirement/... -run TestAnalyzeRejectsConfirmedNFRTokenOverlapBypass"
+    suggested_fix: "无（已修复）。"
 
   - id: T002-F-006
-    status: open
+    status: resolved
     severity: medium
     criterion: "影响架构的未知项必须进入 questions，并标记 blocking（module contract constraint）"
     expected: "已知 project type、无 high/critical assumption 但仍存在架构影响未知项时，也应有 blocking question 兜底。"
-    actual: >-
-      hasArchitectureUnknown 仅在 project type unknown 或存在 high/critical assumption 时返回 true。
-      已知类型、低影响假设、无 blocking question 的规格可通过，即使架构关键未知项未显式表达。
-    evidence: |
-      analyzer.go:252-262。
-      overlay: TestProbeT002F002_KnownTypeNoHighAssumptionNoBlockingAccepted PASS（backend + low assumption + 无 blocking question 被接受）。
-    reproduction: |
-      goal="Build an order management backend for small shops"，spec 为已知 backend、仅 low assumption、
-      无 blocking question；Analyze 当前返回成功。
-    suggested_fix: >-
-      增加更细的确定性规则：例如已知 backend/web/fullstack 但缺少认证/数据存储/部署等关键假设或问题时，
-      要求至少一个 blocking question；或要求 LLM 输出的 assumptions/questions 覆盖架构维度清单。
+    actual: "已修复。对 backend/web/fullstack/mobile/desktop，若无 blocking question 且无 high/critical assumption，要求 goal/spec 中存在架构信号（auth/storage/deploy/api 等）；否则视为架构未知并拒绝。"
+    evidence: "internal/engine/requirement/analyzer.go hasArchitectureUnknown/hasArchitectureSignal；回归测试 TestAnalyzeRejectsKnownTypeWithoutArchitectureSignal PASS。"
+    reproduction: "go test ./internal/engine/requirement/... -run TestAnalyzeRejectsKnownTypeWithoutArchitectureSignal"
+    suggested_fix: "无（已修复）。"
 
 score:
   total: 92

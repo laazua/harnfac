@@ -19,5 +19,12 @@
       "confidence": "confirmed",
       "source": "goal: users can create and track tasks"
     }
+  ],
+  "assumptions": [
+    {
+      "id": "a1",
+      "statement": "Tasks will be persisted in a database",
+      "impact": "medium"
+    }
   ]
 }

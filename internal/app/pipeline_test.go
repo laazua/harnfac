@@ -20,7 +20,7 @@ import (
 )
 
 func reqJSON() string {
-	return `{"project":{"name":"app","type":"web","summary":"s"},"capabilities":[{"id":"order-create","name":"Order Create","description":"d","confidence":"confirmed","source":"goal"},{"id":"user-query","name":"User Query","description":"d","confidence":"confirmed","source":"goal"}],"assumptions":[],"questions":[]}`
+	return `{"project":{"name":"app","type":"web","summary":"web app with HTTP API"},"capabilities":[{"id":"order-create","name":"Order Create","description":"d","confidence":"confirmed","source":"goal"},{"id":"user-query","name":"User Query","description":"d","confidence":"confirmed","source":"goal"}],"assumptions":[],"questions":[]}`
 }
 
 func archJSON() string {

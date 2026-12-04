@@ -362,3 +362,42 @@ func TestAnalyzeShortClearGoalNotRejectedAsVague(t *testing.T) {
 		t.Fatalf("Analyze() error: %v", err)
 	}
 }
+
+func TestAnalyzeRejectsConfirmedNFRTokenOverlapBypass(t *testing.T) {
+	content := `{
+  "project": {"name":"p","type":"backend","summary":"Order API backend"},
+  "capabilities": [
+    {"id":"c1","name":"Orders","description":"Manage orders via API","confidence":"confirmed","source":"goal"}
+  ],
+  "non_functional": [
+    {"id":"n1","category":"storage","requirement":"Orders must be stored in blockchain ledger","confidence":"confirmed"}
+  ],
+  "assumptions": [
+    {"id":"a1","statement":"Data will be persisted in a database","impact":"medium"}
+  ]
+}`
+	llm := &fakeLLM{resp: domain.LLMResponse{Content: content}}
+	a := requirement.New(llm, "m")
+	_, err := a.Analyze(context.Background(), domain.GoalInput{Goal: "Build a backend API for orders"})
+	if domain.CodeOf(err) != domain.CodeValidationFailed {
+		t.Fatalf("CodeOf() = %q, want %q, err=%v", domain.CodeOf(err), domain.CodeValidationFailed, err)
+	}
+}
+
+func TestAnalyzeRejectsKnownTypeWithoutArchitectureSignal(t *testing.T) {
+	content := `{
+  "project": {"name":"p","type":"backend","summary":"Order management backend"},
+  "capabilities": [
+    {"id":"c1","name":"Orders","description":"Manage shop orders","confidence":"confirmed","source":"goal"}
+  ],
+  "assumptions": [
+    {"id":"a1","statement":"The team is small","impact":"low"}
+  ]
+}`
+	llm := &fakeLLM{resp: domain.LLMResponse{Content: content}}
+	a := requirement.New(llm, "m")
+	_, err := a.Analyze(context.Background(), domain.GoalInput{Goal: "Build an order management backend for small shops"})
+	if domain.CodeOf(err) != domain.CodeValidationFailed {
+		t.Fatalf("CodeOf() = %q, want %q, err=%v", domain.CodeOf(err), domain.CodeValidationFailed, err)
+	}
+}
