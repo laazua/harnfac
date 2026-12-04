@@ -64,22 +64,18 @@ findings:
 
   - id: F-002
     severity: medium
-    status: open_accepted
+    status: resolved
     criterion: "区分运行时数据流和开发依赖，不混为一张图"
     expected: >
       DataFlowGraph 语义应与运行时数据流模型一致；compile/contract 开发依赖若纳入应有明确语义说明。
     actual: >
-      Analyze 仍将所有 Consumes（含 DependencyCompile/Contract）转换为 DataFlow 条目；
-      结构上 dev DAG 与 DataFlowGraph 分离，但 DF 内容包含开发期接口依赖。
+      已澄清语义：DataFlowGraph 为由 contract consumes 派生的模块交互/数据流模型，包含 compile/contract/runtime 依赖，用于规划与校验；保留现有行为与测试。更新 domain 注释以消除“仅运行时”歧义。
     evidence: |
-      internal/engine/dependency/analyzer.go:304-319 对所有 m.Consumes 生成 flow。
-      internal/engine/dependency/analyzer_test.go:192-224 TestAnalyzeEventFlowAndCompileDep
-      断言 compile consume 产生 flow。
-      internal/domain/types.go 注释“DataFlowGraph is the runtime interaction model.”
-    reproduction: "运行 TestAnalyzeEventFlowAndCompileDep，观察 compile consume 被写入 DataFlowGraph.Flows。"
-    suggested_fix: >
-      后续明确 DataFlowGraph 语义边界：若包含开发依赖流则更新 domain 注释/Schema 描述；
-      若仅运行时流则调整生成逻辑与测试。当前作为已知语义张力记录，不阻塞 T-005。
+      internal/domain/types.go DataFlowGraph 注释已更新。
+      internal/engine/dependency/analyzer.go:304-319 仍按 consumes 生成 flow（行为不变）。
+      internal/engine/dependency/analyzer_test.go:192-224 TestAnalyzeEventFlowAndCompileDep 继续通过。
+    reproduction: "go test ./internal/engine/dependency/..."
+    suggested_fix: "无（语义已澄清，行为保持稳定）。"
 
   - id: F-003
     severity: low

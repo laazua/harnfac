@@ -138,6 +138,7 @@ modules:
       - 每个模块必须有唯一职责、至少一个 owns 和至少一个验收标准。
       - 同一数据实体只能有一个所有者。
       - 模块数量必须由业务边界决定，不得为并发而过度拆分。
+      - Decompose 签名为 (ctx, RequirementSpec, ArchitectureSpec)，以 global-schema go_ports 为准；RequirementSpec 用于 capability 覆盖校验。
     deliverables:
       - ModuleDecomposer 实现
       - 模块模板与 fixture

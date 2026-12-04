@@ -473,7 +473,8 @@ type DataFlow struct {
 	Reliability string   `json:"reliability,omitempty"`
 }
 
-// DataFlowGraph is the runtime interaction model.
+// DataFlowGraph models module interactions derived from contract consumes.
+// It includes compile, contract, and runtime dependencies for planning and validation.
 type DataFlowGraph struct {
 	Flows []DataFlow `json:"flows"`
 }

@@ -57,8 +57,8 @@ last_updated: "2026-12-04"
 
 ## Next Action
 
-1. 按 HANDOFF 残留项清单处理 low/medium findings（T005-F-002 open_accepted、T006-F-004 需 CR/文档维护）。
-2. 如需收紧 package/schema，按 ADR-016 立项并走 CR+G1/G3。
+1. 如需收紧 package/schema，按 ADR-016 立项并走 CR+G1/G3。
+2. 如需扩展 MVP 范围（Agent 调度/运行等），新增 ADR/CR 并走对应批次。
 
 ## Update Rule
 

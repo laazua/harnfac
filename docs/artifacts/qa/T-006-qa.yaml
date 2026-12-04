@@ -98,19 +98,13 @@ findings:
 
   - id: F-004
     severity: low
-    status: open
+    status: resolved
     criterion: "契约文档一致性"
     expected: "Port 签名变更应在全局 schema、domain port、实现、测试及相关契约说明中保持一致。"
-    actual: >
-      global-schema.yaml、internal/domain/ports.go、ports_test.go、module-engine 实现已同步为
-      Decompose(ctx, req RequirementSpec, arch ArchitectureSpec)。module-contracts.yaml#module-engine
-      仍准确描述 consumes architecture.designer(contract) 与提供 ModuleDecomposer，但未显式记录新增
-      RequirementSpec 输入；该信息已由 global-schema go_ports 表达，不阻塞 T-006。
-    evidence: |
-      docs/harness/contracts/global-schema.yaml:381-383 已更新；
-      docs/harness/contracts/module-contracts.yaml:117-151 未包含签名细节，仅声明 Port/依赖；
-      go vet/go test 全仓通过，说明当前代码面无签名漂移。
-    suggested_fix: "如后续维护契约文档，可在 module-engine contract/notes 中补充 Decompose 需要 RequirementSpec 用于 capability 覆盖校验。"
+    actual: "已在 module-contracts.yaml#module-engine constraints 中显式记录 Decompose(ctx, RequirementSpec, ArchitectureSpec) 签名与 RequirementSpec 用途；与 global-schema/domain/实现一致。"
+    evidence: "docs/harness/contracts/module-contracts.yaml module-engine constraints 新增签名说明；docs/harness/contracts/global-schema.yaml go_ports 已有签名。"
+    reproduction: "查阅 module-contracts.yaml#module-engine。"
+    suggested_fix: "无（已澄清）。"
 
 score:
   total: 93
