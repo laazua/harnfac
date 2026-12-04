@@ -17,7 +17,7 @@ HARNFAC_LLM_FIXTURE="testdata/llm/pipeline-req.json,testdata/llm/pipeline-arch.j
 ./harnfac graph /tmp/harness-out
 ```
 
-For real generation, set `HARNFAC_LLM_BASE_URL`, `HARNFAC_LLM_API_KEY`, `HARNFAC_LLM_MODEL`.
+For real generation, set `HARNFAC_LLM_PROVIDER` (e.g. `deepseek`) or `HARNFAC_LLM_BASE_URL`, plus `HARNFAC_LLM_API_KEY` and `HARNFAC_LLM_MODEL`.
 
 ## Documentation
 

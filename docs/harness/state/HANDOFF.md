@@ -41,7 +41,7 @@
 ## Known Issues
 
 - pkg/schema 与 generator 输出为 MVP 派生格式；收紧范围按 ADR-016（需 CR+版本策略）。
-- LLM 接入按 ADR-015：openai_compatible + fixture，部署者通过 env/flags 配置。
+- LLM 接入按 ADR-015：openai_compatible + fixture；支持 `--llm-provider` 预设（deepseek/openai/openrouter/ollama/together/groq/siliconflow/moonshot）及 env/flags 配置。
 
 ## Important Decisions
 

@@ -102,10 +102,11 @@ func runGenerate(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	assumeYes := fs.Bool("assume-yes", false, "approve blocking questions")
 	dryRun := fs.Bool("dry-run", false, "validate only")
 	fixture := fs.String("llm-fixture", os.Getenv("HARNFAC_LLM_FIXTURE"), "comma-separated LLM fixture files")
+	provider := fs.String("llm-provider", os.Getenv("HARNFAC_LLM_PROVIDER"), "LLM provider preset (openai|deepseek|openrouter|ollama|together|groq)")
 	baseURL := fs.String("llm-base-url", os.Getenv("HARNFAC_LLM_BASE_URL"), "OpenAI-compatible base URL")
 	apiKey := fs.String("llm-api-key", os.Getenv("HARNFAC_LLM_API_KEY"), "LLM API key")
 	model := fs.String("llm-model", os.Getenv("HARNFAC_LLM_MODEL"), "LLM model")
-	if err := fs.Parse(reorderArgs(args, map[string]bool{"goal": true, "out": true, "type": true, "llm-fixture": true, "llm-base-url": true, "llm-api-key": true, "llm-model": true})); err != nil {
+	if err := fs.Parse(reorderArgs(args, map[string]bool{"goal": true, "out": true, "type": true, "llm-fixture": true, "llm-provider": true, "llm-base-url": true, "llm-api-key": true, "llm-model": true})); err != nil {
 		return 2
 	}
 	if strings.TrimSpace(*goal) == "" || strings.TrimSpace(*out) == "" {
@@ -117,7 +118,7 @@ func runGenerate(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		fmt.Fprintln(stderr, err.Error())
 		return ExitCode(err)
 	}
-	llmClient, err := buildLLM(*fixture, *baseURL, *apiKey, *model)
+	llmClient, err := buildLLM(*fixture, *provider, *baseURL, *apiKey, *model)
 	if err != nil {
 		fmt.Fprintln(stderr, err.Error())
 		return ExitCode(err)
@@ -146,7 +147,7 @@ func readGoal(goal string) (string, error) {
 	return goal, nil
 }
 
-func buildLLM(fixture, baseURL, apiKey, model string) (domain.LLM, error) {
+func buildLLM(fixture, provider, baseURL, apiKey, model string) (domain.LLM, error) {
 	if strings.TrimSpace(fixture) != "" {
 		parts := strings.Split(fixture, ",")
 		responses := make([]string, 0, len(parts))
@@ -166,10 +167,41 @@ func buildLLM(fixture, baseURL, apiKey, model string) (domain.LLM, error) {
 		}
 		return &llm.Sequence{Responses: responses}, nil
 	}
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	baseURL = strings.TrimSpace(baseURL)
+	model = strings.TrimSpace(model)
+	if preset, ok := llmProviderPresets()[provider]; ok {
+		if baseURL == "" {
+			baseURL = preset.BaseURL
+		}
+		if model == "" {
+			model = preset.Model
+		}
+	} else if provider != "" {
+		return nil, domain.NewError(domain.CodeInvalidInput, fmt.Sprintf("unknown llm provider %q", provider))
+	}
 	if baseURL == "" {
-		return nil, domain.NewError(domain.CodeInvalidInput, "llm configuration required: set --llm-fixture or HARNFAC_LLM_BASE_URL")
+		return nil, domain.NewError(domain.CodeInvalidInput, "llm configuration required: set --llm-fixture, --llm-provider, or --llm-base-url")
 	}
 	return llm.NewOpenAICompatible(llm.Config{BaseURL: baseURL, APIKey: apiKey, Model: model}), nil
+}
+
+type llmPreset struct {
+	BaseURL string
+	Model   string
+}
+
+func llmProviderPresets() map[string]llmPreset {
+	return map[string]llmPreset{
+		"openai":      {BaseURL: "https://api.openai.com/v1", Model: "gpt-4o-mini"},
+		"deepseek":    {BaseURL: "https://api.deepseek.com/v1", Model: "deepseek-chat"},
+		"openrouter":  {BaseURL: "https://openrouter.ai/api/v1", Model: ""},
+		"ollama":      {BaseURL: "http://localhost:11434/v1", Model: ""},
+		"together":    {BaseURL: "https://api.together.xyz/v1", Model: ""},
+		"groq":        {BaseURL: "https://api.groq.com/openai/v1", Model: ""},
+		"siliconflow": {BaseURL: "https://api.siliconflow.cn/v1", Model: ""},
+		"moonshot":    {BaseURL: "https://api.moonshot.cn/v1", Model: ""},
+	}
 }
 
 func buildPipeline(client domain.LLM) *Pipeline {

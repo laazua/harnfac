@@ -36,14 +36,25 @@ go build -o harnfac ./cmd/harnfac
 - `--assume-yes`：自动批准阻塞性问题。
 - `--dry-run`：仅分析/校验，不写入 package。
 - `--llm-fixture`：逗号分隔的 fixture 响应文件（确定性运行）。
-- `--llm-base-url`、`--llm-api-key`、`--llm-model`：OpenAI-compatible LLM 配置。
+- `--llm-provider`：提供方预设（`openai|deepseek|openrouter|ollama|together|groq|siliconflow|moonshot`）。
+- `--llm-base-url`、`--llm-api-key`、`--llm-model`：OpenAI-compatible LLM 配置（可覆盖预设默认值）。
 
 环境变量：
 
 - `HARNFAC_LLM_FIXTURE`
+- `HARNFAC_LLM_PROVIDER`
 - `HARNFAC_LLM_BASE_URL`
 - `HARNFAC_LLM_API_KEY`
 - `HARNFAC_LLM_MODEL`
+
+示例（DeepSeek）：
+
+```bash
+HARNFAC_LLM_PROVIDER=deepseek \
+HARNFAC_LLM_API_KEY=... \
+HARNFAC_LLM_MODEL=deepseek-chat \
+./harnfac generate --goal "Build a task board API" --out /tmp/harness-out
+```
 
 ### validate
 

@@ -36,14 +36,25 @@ Options:
 - `--assume-yes`: approve blocking questions automatically.
 - `--dry-run`: run analysis/validation without writing a package.
 - `--llm-fixture`: comma-separated fixture response files (for deterministic runs).
-- `--llm-base-url`, `--llm-api-key`, `--llm-model`: OpenAI-compatible LLM config.
+- `--llm-provider`: provider preset (`openai|deepseek|openrouter|ollama|together|groq|siliconflow|moonshot`).
+- `--llm-base-url`, `--llm-api-key`, `--llm-model`: OpenAI-compatible LLM config (override preset defaults).
 
 Environment variables:
 
 - `HARNFAC_LLM_FIXTURE`
+- `HARNFAC_LLM_PROVIDER`
 - `HARNFAC_LLM_BASE_URL`
 - `HARNFAC_LLM_API_KEY`
 - `HARNFAC_LLM_MODEL`
+
+Example (DeepSeek):
+
+```bash
+HARNFAC_LLM_PROVIDER=deepseek \
+HARNFAC_LLM_API_KEY=... \
+HARNFAC_LLM_MODEL=deepseek-chat \
+./harnfac generate --goal "Build a task board API" --out /tmp/harness-out
+```
 
 ### validate
 
