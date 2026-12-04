@@ -1,0 +1,126 @@
+status: passed
+contract_version: "1.0.0"
+summary: >
+  复验通过。F-001 已修复：ModuleDecomposer 签名改为 Decompose(ctx, RequirementSpec, ArchitectureSpec)，
+  与 global-schema.yaml go_ports、internal/domain/ports.go、ports_test.go 一致；decomposer 在
+  req/arch 校验、normalize、out.Validate() 后调用 out.ValidateCoverage(req)，并新增
+  TestDecomposeCapabilityCoverage。F-002 已修复：validateBusinessRules 仅保留 Validate 未覆盖的
+  重复 responsibility 业务规则，移除重复 owns/provides/acceptance 空字段检查。F-003 已修复：
+  非法响应测试补充 trailing content case。独立 overlay 探针确认缺失 capability 映射被
+  contract_violation 拒绝、正常覆盖通过。G1 命令全部通过，module-engine 覆盖率 92.5%。
+
+checks_run:
+  - command: "gofmt -l ."
+    result: pass
+    output: ""
+  - command: "go vet ./..."
+    result: pass
+    output: ""
+  - command: "go test -count=1 ./..."
+    result: pass
+    output: |
+      ok  	harnfac/internal/domain	0.011s
+      ok  	harnfac/internal/engine/agent	0.005s
+      ok  	harnfac/internal/engine/architecture	0.005s
+      ok  	harnfac/internal/engine/contract	0.013s
+      ok  	harnfac/internal/engine/dependency	0.005s
+      ok  	harnfac/internal/engine/module	0.005s
+      ok  	harnfac/internal/engine/requirement	0.011s
+  - command: "go test -race -count=1 ./..."
+    result: pass
+    output: |
+      ok  	harnfac/internal/domain	1.134s
+      ok  	harnfac/internal/engine/agent	1.070s
+      ok  	harnfac/internal/engine/architecture	1.037s
+      ok  	harnfac/internal/engine/contract	1.040s
+      ok  	harnfac/internal/engine/dependency	1.033s
+      ok  	harnfac/internal/engine/module	1.038s
+      ok  	harnfac/internal/engine/requirement	1.031s
+  - command: "go test -cover -count=1 ./..."
+    result: pass
+    output: |
+      ok  	harnfac/internal/domain	0.025s	coverage: 93.1% of statements
+      ok  	harnfac/internal/engine/agent	0.016s	coverage: 90.0% of statements
+      ok  	harnfac/internal/engine/architecture	0.012s	coverage: 91.9% of statements
+      ok  	harnfac/internal/engine/contract	0.014s	coverage: 86.4% of statements
+      ok  	harnfac/internal/engine/dependency	0.013s	coverage: 86.1% of statements
+      ok  	harnfac/internal/engine/module	0.009s	coverage: 92.5% of statements
+      ok  	harnfac/internal/engine/requirement	0.009s	coverage: 89.9% of statements
+  - command: "independent overlay probe (temp test, cleaned up)"
+    result: pass
+    output: |
+      === RUN   TestQAProbeMissingCapabilityRejected
+      --- PASS: TestQAProbeMissingCapabilityRejected (0.00s)
+      === RUN   TestQAProbeNormalCoveragePasses
+      --- PASS: TestQAProbeNormalCoveragePasses (0.00s)
+      PASS
+      ok  	harnfac/internal/engine/module	0.005s
+
+findings:
+  - id: F-001
+    severity: high
+    status: resolved
+    criterion: "T-006 success_criteria[1]: 每个 capability 映射到至少一个模块"
+    expected: "module-engine 应保证输出 ModuleMap 覆盖所有输入 capability，并有可执行证据。"
+    actual: >
+      Decompose(ctx, RequirementSpec, ArchitectureSpec) 在 Validate() 后调用
+      out.ValidateCoverage(req)；缺失 capability 映射返回 contract_violation。
+      新增 TestDecomposeCapabilityCoverage；独立 overlay 探针验证缺失映射被拒绝、正常覆盖通过。
+    evidence: |
+      internal/engine/module/decomposer.go:41-69 Decompose 签名含 req/arch，调用 req.Validate/arch.Validate/out.Validate/out.ValidateCoverage/validateBusinessRules；
+      internal/engine/module/decomposer.go:63-65 ValidateCoverage(req) 错误透传；
+      internal/engine/module/decomposer_test.go:116-122 TestDecomposeCapabilityCoverage；
+      internal/domain/ports.go:21-24 ModuleDecomposer 签名已同步；
+      docs/harness/contracts/global-schema.yaml:381-383 ModuleDecomposer Port 签名已同步；
+      overlay probe: missing capability -> contract_violation, normal coverage -> pass.
+
+  - id: F-002
+    severity: low
+    status: resolved
+    criterion: "契约/错误语义一致性与死代码"
+    expected: "业务规则校验不应保留被 domain.Validate 已覆盖的不可达重复分支。"
+    actual: >
+      validateBusinessRules 仅检查重复 responsibility（CodeValidationFailed），
+      重复/不可达的 owns/provides/acceptance 空字段检查已移除。
+    evidence: |
+      internal/engine/module/decomposer.go:137-147 validateBusinessRules 仅含 duplicate responsibility 检查；
+      domain.ModuleMap.Validate 仍负责结构性 owns/provides/acceptance 校验（internal/domain/validate.go:333-342,385-390）。
+
+  - id: F-003
+    severity: low
+    status: resolved
+    criterion: "测试覆盖关键失败路径"
+    expected: "解析器应有尾随内容等非法 LLM 输出测试。"
+    actual: "TestDecomposeIllegalResponse 增加 trailing content case，覆盖 parseResponse 尾随内容分支。"
+    evidence: |
+      internal/engine/module/decomposer_test.go:124-146 包含 trailing case；
+      internal/engine/module/decomposer.go:103-108 trailing content 检测返回 CodeLLMFailure。
+
+  - id: F-004
+    severity: low
+    status: open
+    criterion: "契约文档一致性"
+    expected: "Port 签名变更应在全局 schema、domain port、实现、测试及相关契约说明中保持一致。"
+    actual: >
+      global-schema.yaml、internal/domain/ports.go、ports_test.go、module-engine 实现已同步为
+      Decompose(ctx, req RequirementSpec, arch ArchitectureSpec)。module-contracts.yaml#module-engine
+      仍准确描述 consumes architecture.designer(contract) 与提供 ModuleDecomposer，但未显式记录新增
+      RequirementSpec 输入；该信息已由 global-schema go_ports 表达，不阻塞 T-006。
+    evidence: |
+      docs/harness/contracts/global-schema.yaml:381-383 已更新；
+      docs/harness/contracts/module-contracts.yaml:117-151 未包含签名细节，仅声明 Port/依赖；
+      go vet/go test 全仓通过，说明当前代码面无签名漂移。
+    suggested_fix: "如后续维护契约文档，可在 module-engine contract/notes 中补充 Decompose 需要 RequirementSpec 用于 capability 覆盖校验。"
+
+score:
+  total: 93
+  dimensions:
+    requirement_coverage: 19
+    module_boundary_quality: 14
+    contract_completeness: 19
+    data_flow_consistency: 13
+    dependency_and_parallelism: 9
+    agent_capability_matching: 9
+    testability_and_recoverability: 10
+
+next_action: "T-006 可标记 accepted。F-004 为低优先级文档一致性备注，不阻塞验收。"

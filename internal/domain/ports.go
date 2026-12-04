@@ -20,7 +20,7 @@ type ArchitectureDesigner interface {
 
 // ModuleDecomposer splits an architecture into business-capability modules.
 type ModuleDecomposer interface {
-	Decompose(ctx context.Context, in ArchitectureSpec) (ModuleMap, error)
+	Decompose(ctx context.Context, req RequirementSpec, arch ArchitectureSpec) (ModuleMap, error)
 }
 
 // ContractDesigner generates module, API, event, error, and security contracts.

@@ -1,0 +1,172 @@
+status: passed
+contract_version: "1.0.0"
+summary: >
+  agent-designer（internal/engine/agent）实现为确定性 Designer，满足核心验收：
+  全模块分配、每队含 generator/evaluator 且唯一、团队数受 maxParallelTeams 上限、
+  角色均在 profiles、同 fixture 输出稳定。gofmt/go vet/go test/go test -race 通过，
+  internal/engine/agent 覆盖率 90.0%。无 critical/high/hard fail，分数 88/100 通过门槛。
+  仍有中低风险缺口：T-007 sprint 声明交付物缺失（testdata/llm/agent-*.json、
+  internal/engine/agent/testdata/** 为空），以及 domain AgentPlan.Validate 未强制执行
+  角色-画像引用与 Generator/Evaluator 存在性校验。
+
+checks_run:
+  - name: gofmt -l .
+    command: "gofmt -l ."
+    result: pass
+    output: "(no output)"
+  - name: go vet ./...
+    command: "go vet ./..."
+    result: pass
+    output: "(no output)"
+  - name: go test ./...
+    command: "go test ./..."
+    result: pass
+    output: |
+      ok  	harnfac/internal/domain	(cached)
+      ok  	harnfac/internal/engine/agent	(cached)
+      ok  	harnfac/internal/engine/architecture	(cached)
+      ok  	harnfac/internal/engine/contract	(cached)
+      ok  	harnfac/internal/engine/dependency	(cached)
+      ok  	harnfac/internal/engine/module	(cached)
+      ok  	harnfac/internal/engine/requirement	(cached)
+  - name: go test -race ./...
+    command: "go test -race ./..."
+    result: pass
+    output: |
+      ok  	harnfac/internal/domain	(cached)
+      ok  	harnfac/internal/engine/agent	(cached)
+      ok  	harnfac/internal/engine/architecture	(cached)
+      ok  	harnfac/internal/engine/contract	(cached)
+      ok  	harnfac/internal/engine/dependency	(cached)
+      ok  	harnfac/internal/engine/module	(cached)
+      ok  	harnfac/internal/engine/requirement	(cached)
+  - name: go test -cover ./...
+    command: "go test -cover ./..."
+    result: pass
+    output: |
+      ok  	harnfac/internal/domain	(cached)	coverage: 93.1% of statements
+      ok  	harnfac/internal/engine/agent	(cached)	coverage: 90.0% of statements
+      ok  	harnfac/internal/engine/architecture	(cached)	coverage: 91.9% of statements
+      ok  	harnfac/internal/engine/contract	(cached)	coverage: 86.4% of statements
+      ok  	harnfac/internal/engine/dependency	(cached)	coverage: 86.1% of statements
+      ok  	harnfac/internal/engine/module	(cached)	coverage: 92.5% of statements
+      ok  	harnfac/internal/engine/requirement	(cached)	coverage: 89.9% of statements
+  - name: go test -cover ./internal/engine/agent/...
+    command: "go test -cover ./internal/engine/agent/..."
+    result: pass
+    output: "ok  	harnfac/internal/engine/agent	(cached)	coverage: 90.0% of statements"
+  - name: agent package hygiene
+    command: "grep -rn 'Skip|TODO|FIXME|fake|placeholder' internal/engine/agent/ || echo CLEAN"
+    result: pass
+    output: "CLEAN"
+  - name: dependency check
+    command: "cat go.mod"
+    result: pass
+    output: "module harnfac; go 1.27 (standard library only)"
+
+findings:
+  - id: F-001
+    severity: medium
+    criterion: "T-007 sprint outputs/deliverables must be present (testdata/llm/agent-*.json, internal/engine/agent/testdata/**, 团队模板与 fixture)."
+    expected: >
+      Sprint T-007 声明的输出应存在：internal/engine/agent/testdata/** 包含 fixture，
+      testdata/llm/agent-*.json 包含 LLM 响应 fixture；或在实现为确定性且不使用 LLM 时
+      明确更新 sprint/契约说明并提供等价 fixture。
+    actual: >
+      internal/engine/agent/testdata/ 目录存在但为空；testdata/llm/ 下无 agent-*.json 文件。
+      Designer 为确定性实现，未使用 LLM，但 sprint outputs 仍声明这些交付物。
+    evidence: >
+      `ls -la internal/engine/agent/` 显示 testdata 为空目录（仅 . 和 ..）；
+      `glob testdata/llm/agent-*.json` 无匹配；`glob internal/engine/agent/testdata/**/*` 无匹配。
+      T-007.yaml outputs 列出 internal/engine/agent/testdata/** 与 testdata/llm/agent-*.json。
+    reproduction: >
+      1) cd /opt/codes/harnfac
+      2) ls -la internal/engine/agent/testdata
+      3) find testdata/llm -name 'agent-*.json'
+      4) 对照 docs/artifacts/sprints/T-007.yaml outputs。
+    suggested_fix: >
+      若保持确定性设计，补充 internal/engine/agent/testdata 下的 golden/fixture（如输入 ModuleMap+ContractSet
+      与期望 AgentPlan），并在 T-007/sprint 文档中说明不需要 LLM fixture 或移除该输出项；
+      若计划支持 LLM 路径，则补齐 testdata/llm/agent-*.json 并增加对应测试。
+
+  - id: F-002
+    severity: medium
+    criterion: >
+      契约验收：所有角色引用已定义的 agent profile；每个团队有 Generator 与 Evaluator，且不是同一角色。
+      AgentPlan/领域校验应能阻止违反契约的计划。
+    expected: >
+      domain.AgentPlan.Validate()（或等价领域校验）应拒绝：角色不在 profiles 中、
+      团队缺少 generator/evaluator、或其他违反 agent-designer 契约的计划。
+    actual: >
+      domain.AgentPlan.Validate() 仅检查 teams 非空、team id 唯一合法、modules 非空且 ID 合法、
+      roles>=2 且唯一、预算为正、profiles 非空、permissions 非空。它不检查 roles 是否属于 profiles，
+      也不检查 generator/evaluator 是否存在。Designer 当前硬编码合规值，因此 T-007 自身输出正确，
+      但契约约束可被其他 AgentPlan 构造绕过。
+    evidence: >
+      internal/domain/validate.go:827-869 AgentPlan.Validate() 无角色-画像成员检查、无 generator/evaluator 存在性检查。
+      internal/engine/agent/designer.go:63-85 硬编码 Roles=["evaluator","generator"]、Profiles 包含二者。
+    reproduction: >
+      1) 阅读 internal/domain/validate.go 中 AgentPlan.Validate。
+      2) 构造 AgentPlan{Teams:[{ID:"team-01",Modules:["m"],Roles:["planner","integrator"],Budget:{MaxContextTokens:1,MaxFixRounds:1,MaxWallClockMinutes:1}}],Profiles:["generator","evaluator"],Permissions:"p"}。
+      3) 调用 Validate() 将通过，但违反“每个团队有 Generator 与 Evaluator，且不是同一角色/角色引用已定义 profile”的契约验收意图。
+    suggested_fix: >
+      在 domain.AgentPlan.Validate() 或 HarnessDraft.Validate()/validation-engine 规则中增加：
+      每个 team role 必须存在于 plan.Profiles；每个 team 必须包含 generator 与 evaluator
+      （或按契约定义的等价角色集合）；并补充对应单元测试。若该校验归属 validation-engine，
+      需在契约/文档中明确边界。
+
+  - id: F-003
+    severity: low
+    criterion: "T-007 success/failure criteria should be covered by tests; testability and recoverability."
+    expected: >
+      测试应覆盖关键失败/边界路径：ContractSet.Validate() 失败透传、maxParallelTeams 大于模块数、
+      Permissions/Profiles/预算字段契约、模块分配完整性在多批次场景下的明确断言。
+    actual: >
+      现有 6 个测试覆盖基本分配、稳定性、非法 ModuleMap、缺失 contract、默认并发、context 取消。
+      未见对无效 ContractSet（如空 Version/非法模块契约）输入的测试；未显式断言 Permissions 和 Profiles
+      内容；未覆盖 maxParallelTeams > len(modules) 的分支（实现有处理）。
+    evidence: >
+      internal/engine/agent/designer_test.go 共 6 个测试；designer.go:34-36 有 contracts.Validate() 错误返回路径，
+      :53-59 有 teamCount 调整分支，但测试未直接命中这些具体断言。
+    reproduction: >
+      1) 审查 internal/engine/agent/designer_test.go。
+      2) 对照 designer.go 的分支：contracts.Validate() 失败、teamCount > len(ids)。
+    suggested_fix: >
+      增加测试：传入无效 ContractSet 期望返回 contract_violation/校验错误；
+      传入 maxParallelTeams 大于模块数时断言 team 数=模块数且覆盖全部模块；
+      断言 plan.Permissions 与 Profiles 的稳定契约值。
+
+  - id: F-004
+    severity: low
+    criterion: "模块契约约束：高风险模块应配置安全或独立评估角色。"
+    expected: >
+      设计应有能力对高风险模块配置安全或独立评估角色，或明确该约束的输入信号与降级行为。
+    actual: >
+      Designer 始终输出 roles=[evaluator,generator]，未考虑模块风险。当前 domain.Module/ModuleContract
+      无风险字段，无法从输入判定高风险模块；该约束在当前实现中不可验证/未表达。
+    evidence: >
+      internal/engine/agent/designer.go:64 固定 Roles；domain/types.go Module/ModuleContract 无 risk/severity 字段。
+      module-contracts.yaml agent-designer constraints 含“高风险模块应配置安全或独立评估角色”。
+    reproduction: >
+      1) 阅读 internal/engine/agent/designer.go Design()。
+      2) 阅读 domain.Module/ModuleContract 定义。
+      3) 对照 module-contracts.yaml agent-designer constraints。
+    suggested_fix: >
+      在 domain 或 contract 输入中引入风险信号（如 module risk/criticality），或在 AgentTeamDesigner
+      接口/实现中定义基于契约 constraints/status 的启发式规则；至少在文档中记录当前限制与后续任务。
+
+score:
+  total: 88
+  dimensions:
+    requirement_coverage: 17
+    module_boundary_quality: 14
+    contract_completeness: 17
+    data_flow_consistency: 14
+    dependency_and_parallelism: 9
+    agent_capability_matching: 8
+    testability_and_recoverability: 9
+
+next_action: >
+  QA 通过（无 critical/high/hard fail，88>=85）。建议后续处理：F-001 补齐 sprint 声明交付物
+  或更新 T-007 输出说明；F-002 明确角色/profile/generator-evaluator 校验归属（domain validate
+  或 validation-engine）并补测试；F-003/F-004 作为低优先级改进纳入后续任务。

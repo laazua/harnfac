@@ -380,7 +380,7 @@ go_ports:
     method: "Design(ctx context.Context, in RequirementSpec) (ArchitectureSpec, error)"
   ModuleDecomposer:
     package: internal/domain
-    method: "Decompose(ctx context.Context, in ArchitectureSpec) (ModuleMap, error)"
+    method: "Decompose(ctx context.Context, req RequirementSpec, arch ArchitectureSpec) (ModuleMap, error)"
   ContractDesigner:
     package: internal/domain
     method: "Design(ctx context.Context, in ModuleMap) (ContractSet, error)"

@@ -1,0 +1,61 @@
+task_id: T-007
+module_id: agent-designer
+contract_version: "1.0.0"
+status: approved
+created_at: "2026-12-04"
+
+scope:
+  in:
+    - internal/engine/agent AgentTeamDesigner 实现
+    - Prompt 模板与 LLM 响应 fixture
+    - 团队/角色/预算校验
+    - 单元测试与 golden agent plan
+  out:
+    - 真实 LLM provider
+    - Agent 启动/调度
+    - CLI 集成
+
+inputs:
+  - docs/harness/contracts/global-schema.yaml
+  - docs/harness/contracts/module-contracts.yaml#agent-designer
+  - docs/harness/validation/quality-gates.yaml#G1
+
+outputs:
+  - internal/engine/agent/designer.go
+  - internal/engine/agent/designer_test.go
+  - internal/engine/agent/testdata/**
+  - testdata/llm/agent-*.json
+
+dependencies:
+  - core-domain
+  - module-engine (contract)
+  - contract-engine (contract)
+
+success_criteria:
+  - 每个模块至少属于一个团队
+  - 每个团队有 Generator 与 Evaluator，且不是同一角色
+  - 团队数量不超过 max_parallel_teams 的可调度范围
+  - 所有角色引用已定义的 agent profile
+  - 同一 fixture 输出稳定
+
+failure_criteria:
+  - 团队缺少 Generator 或 Evaluator
+  - 模块未被分配
+  - 猜测补全非法 LLM 输出
+  - 跨模块 import 或非标准库依赖
+
+verification:
+  commands:
+    - gofmt -l .
+    - go vet ./...
+    - go test ./...
+    - go test -race ./...
+    - go test -cover ./...
+  evidence:
+    - docs/artifacts/implementation/T-007-selfcheck.txt
+    - docs/artifacts/qa/T-007-qa.yaml
+
+deliverables:
+  - AgentTeamDesigner
+  - 团队模板与 fixture
+  - 预算与角色覆盖测试

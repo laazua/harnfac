@@ -25,7 +25,7 @@ func (fakeArchitectureDesigner) Design(context.Context, RequirementSpec) (Archit
 
 type fakeModuleDecomposer struct{}
 
-func (fakeModuleDecomposer) Decompose(context.Context, ArchitectureSpec) (ModuleMap, error) {
+func (fakeModuleDecomposer) Decompose(context.Context, RequirementSpec, ArchitectureSpec) (ModuleMap, error) {
 	return ModuleMap{}, nil
 }
 
@@ -89,7 +89,7 @@ func TestPortsAreFakeableWithoutNetwork(t *testing.T) {
 	if _, err := (fakeArchitectureDesigner{}).Design(ctx, validRequirement()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (fakeModuleDecomposer{}).Decompose(ctx, validArchitecture()); err != nil {
+	if _, err := (fakeModuleDecomposer{}).Decompose(ctx, validRequirement(), validArchitecture()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := (fakeContractDesigner{}).Design(ctx, validModuleMap()); err != nil {

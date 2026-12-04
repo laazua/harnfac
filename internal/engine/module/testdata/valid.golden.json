@@ -1,0 +1,61 @@
+{
+  "modules": [
+    {
+      "id": "order-module",
+      "responsibility": "Manage order lifecycle",
+      "scope": [
+        "order-create",
+        "order-query"
+      ],
+      "owns": [
+        "Order"
+      ],
+      "provides": [
+        {
+          "id": "order.create",
+          "kind": "api",
+          "description": "Create order"
+        }
+      ],
+      "consumes": [
+        {
+          "module": "user-module",
+          "interface": "user.get",
+          "type": "contract"
+        }
+      ],
+      "dependencies": [
+        "user-module"
+      ],
+      "deliverables": [
+        "internal/order"
+      ],
+      "acceptance": [
+        "order can be created"
+      ]
+    },
+    {
+      "id": "user-module",
+      "responsibility": "Manage user profiles",
+      "scope": [
+        "user-query"
+      ],
+      "owns": [
+        "User"
+      ],
+      "provides": [
+        {
+          "id": "user.get",
+          "kind": "api",
+          "description": "Get user"
+        }
+      ],
+      "deliverables": [
+        "internal/user"
+      ],
+      "acceptance": [
+        "user can be queried"
+      ]
+    }
+  ]
+}

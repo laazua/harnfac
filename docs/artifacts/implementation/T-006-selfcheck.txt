@@ -1,0 +1,30 @@
+T-006 module-engine self-check (post-QA fixes)
+2026-12-04
+go version go1.27.1 linux/amd64
+===gofmt -l===
+===go vet===
+OK
+===go test===
+ok  	harnfac/internal/domain	0.021s
+ok  	harnfac/internal/engine/agent	(cached)
+ok  	harnfac/internal/engine/architecture	(cached)
+ok  	harnfac/internal/engine/contract	(cached)
+ok  	harnfac/internal/engine/dependency	(cached)
+ok  	harnfac/internal/engine/module	0.010s
+ok  	harnfac/internal/engine/requirement	(cached)
+===go test -race===
+ok  	harnfac/internal/domain	1.059s
+ok  	harnfac/internal/engine/agent	(cached)
+ok  	harnfac/internal/engine/architecture	(cached)
+ok  	harnfac/internal/engine/contract	(cached)
+ok  	harnfac/internal/engine/dependency	(cached)
+ok  	harnfac/internal/engine/module	1.029s
+ok  	harnfac/internal/engine/requirement	(cached)
+===go test -cover===
+ok  	harnfac/internal/domain	0.017s	coverage: 93.1% of statements
+ok  	harnfac/internal/engine/agent	(cached)	coverage: 90.0% of statements
+ok  	harnfac/internal/engine/architecture	(cached)	coverage: 91.9% of statements
+ok  	harnfac/internal/engine/contract	(cached)	coverage: 86.4% of statements
+ok  	harnfac/internal/engine/dependency	(cached)	coverage: 86.1% of statements
+ok  	harnfac/internal/engine/module	(cached)	coverage: 92.5% of statements
+ok  	harnfac/internal/engine/requirement	(cached)	coverage: 89.9% of statements

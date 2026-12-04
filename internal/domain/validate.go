@@ -828,6 +828,16 @@ func (a AgentPlan) Validate() error {
 	if len(a.Teams) == 0 {
 		return contractf("teams must not be empty")
 	}
+	if err := requireList("profiles", a.Profiles); err != nil {
+		return err
+	}
+	profiles := make(map[string]struct{}, len(a.Profiles))
+	for _, p := range a.Profiles {
+		if err := requireText("profiles", p, CodeContractViolation); err != nil {
+			return err
+		}
+		profiles[p] = struct{}{}
+	}
 	teamSeen := make(map[string]struct{}, len(a.Teams))
 	for i, team := range a.Teams {
 		field := fmt.Sprintf("teams[%d]", i)
@@ -852,6 +862,21 @@ func (a AgentPlan) Validate() error {
 		if err := requireUnique(field+".roles", team.Roles); err != nil {
 			return err
 		}
+		hasGen, hasEval := false, false
+		for _, role := range team.Roles {
+			if _, ok := profiles[role]; !ok {
+				return contractf("%s.roles references unknown profile %q", field, role)
+			}
+			if role == "generator" {
+				hasGen = true
+			}
+			if role == "evaluator" {
+				hasEval = true
+			}
+		}
+		if !hasGen || !hasEval {
+			return contractf("%s.roles must include generator and evaluator", field)
+		}
 		if team.Budget.MaxContextTokens <= 0 {
 			return contractf("%s.budget.max_context_tokens must be positive", field)
 		}
@@ -861,9 +886,6 @@ func (a AgentPlan) Validate() error {
 		if team.Budget.MaxWallClockMinutes <= 0 {
 			return contractf("%s.budget.max_wall_clock_minutes must be positive", field)
 		}
-	}
-	if err := requireList("profiles", a.Profiles); err != nil {
-		return err
 	}
 	return requireText("permissions", a.Permissions, CodeContractViolation)
 }

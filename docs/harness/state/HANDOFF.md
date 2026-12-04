@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- 阶段：P1 B2 accepted，B3 ready
-- 状态：T-005 accepted，B2 完成
-- 当前批次：B2（完成）/ B3（待启动）
-- 当前任务：T-006 module-engine / T-007 agent-designer
-- 质量分：90（T-005 最新）
+- 阶段：P1 B3 accepted，B4 ready
+- 状态：T-007 accepted，B3 完成
+- 当前批次：B3（完成）/ B4（待启动）
+- 当前任务：T-008 validation-engine
+- 质量分：88（T-007 最新）
 
 ## Completed Work
 
@@ -28,10 +28,12 @@
 - T-003 contract-engine：accepted（93/100），QA 见 `docs/artifacts/qa/T-003-qa.yaml`。
 - T-004 architecture-engine：accepted（89/100），QA 见 `docs/artifacts/qa/T-004-qa.yaml`。
 - T-005 dependency-engine：accepted（90/100），QA 见 `docs/artifacts/qa/T-005-qa.yaml`。
+- T-006 module-engine：accepted（93/100），QA 见 `docs/artifacts/qa/T-006-qa.yaml`。
+- T-007 agent-designer：accepted（88/100），QA 见 `docs/artifacts/qa/T-007-qa.yaml`。
 
 ## In Progress
 
-- 无。B2 完成，B3 待启动。
+- 无。B3 完成，B4 待启动。
 
 ## Known Issues
 
@@ -53,7 +55,7 @@
 
 ## Next Steps
 
-1. 启动 B3：T-006 module-engine、T-007 agent-designer，按 Sprint Contract → 实现 → G1 → 独立 QA 执行。
+1. 启动 B4：T-008 validation-engine，按 Sprint Contract → 实现 → G1 → 独立 QA 执行。
 2. 保持过程产物只写 `docs/artifacts/`，根目录不新增目录。
 
 ## Constraints

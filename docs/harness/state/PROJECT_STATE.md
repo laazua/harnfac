@@ -6,11 +6,11 @@
 
 ```yaml
 project: harnfac
-phase: P1-b2-accepted
-status: b2_accepted_ready_for_b3
-current_batch: B2
-current_task: T-005
-quality_score: 90
+phase: P1-b3-accepted
+status: b3_accepted_ready_for_b4
+current_batch: B3
+current_task: T-007
+quality_score: 88
 last_updated: "2026-12-04"
 ```
 
@@ -21,7 +21,7 @@ last_updated: "2026-12-04"
 | B0 | core-domain | accepted | G1 |
 | B1 | requirement-engine, contract-engine | accepted | G1 |
 | B2 | architecture-engine, dependency-engine | accepted | G1 |
-| B3 | module-engine, agent-designer | pending | G1 |
+| B3 | module-engine, agent-designer | accepted | G1 |
 | B4 | validation-engine | pending | G1 |
 | B5 | generator-engine | pending | G1 |
 | B6 | app | pending | G2 |
@@ -36,8 +36,8 @@ last_updated: "2026-12-04"
 | T-003 | contract-engine | B1 | accepted | team-contract | docs/artifacts/qa/T-003-qa.yaml |
 | T-004 | architecture-engine | B2 | accepted | team-analysis | docs/artifacts/qa/T-004-qa.yaml |
 | T-005 | dependency-engine | B2 | accepted | team-contract | docs/artifacts/qa/T-005-qa.yaml |
-| T-006 | module-engine | B3 | pending | team-analysis | - |
-| T-007 | agent-designer | B3 | pending | team-output | - |
+| T-006 | module-engine | B3 | accepted | team-analysis | docs/artifacts/qa/T-006-qa.yaml |
+| T-007 | agent-designer | B3 | accepted | team-output | docs/artifacts/qa/T-007-qa.yaml |
 | T-008 | validation-engine | B4 | pending | team-output | - |
 | T-009 | generator-engine | B5 | pending | team-output | - |
 | T-010 | app | B6 | pending | team-integration | - |
@@ -45,8 +45,9 @@ last_updated: "2026-12-04"
 
 ## Current Work
 
-- B1 完成：T-001/002/003 accepted。
-- B2 完成：T-004 architecture-engine accepted（89/100），T-005 dependency-engine accepted（90/100）。
+- B1/B2/B3 完成。
+- T-006 module-engine：accepted（93/100）。
+- T-007 agent-designer：accepted（88/100）；QA F-002（AgentPlan.Validate 缺 role/profile 强制）已在 domain 主动加固。
 
 ## Blockers
 
@@ -61,8 +62,9 @@ last_updated: "2026-12-04"
 
 ## Next Action
 
-1. 启动 B3：T-006 module-engine、T-007 agent-designer，按 Sprint Contract → 实现 → G1 → 独立 QA 执行。
-2. 保持 `docs/artifacts/` 作为唯一过程产物目录。
+1. 启动 B4：T-008 validation-engine，按 Sprint Contract → 实现 → G1 → 独立 QA 执行。
+2. QA 通过后推进 B5/B6。
+3. 保持 `docs/artifacts/` 作为唯一过程产物目录。
 
 ## Update Rule
 
