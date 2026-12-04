@@ -7,7 +7,7 @@
 ```yaml
 project: harnfac
 phase: P1-b7-accepted
-status: g3_acceptance_aligned_ready_for_review
+status: g3_passed_pending_human_approval
 current_batch: B7
 current_task: integration
 quality_score: 93
@@ -60,8 +60,8 @@ last_updated: "2026-12-04"
 
 ## Next Action
 
-1. Human 按 acceptance-tests.yaml 做 G3 全量复核/签字。
-2. 如需严格 AT-12 CLI 退出码语义，补充 path-traversal draft 场景。
+1. Human Approver 审阅 `docs/artifacts/qa/G3-acceptance.yaml`，确认后在 `state/DECISIONS.md`/发布记录签字批准 MVP 发布（G3）。
+2. 发布后可按残留项清单处理 low/medium findings。
 
 ## Update Rule
 

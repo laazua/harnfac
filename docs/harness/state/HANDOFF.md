@@ -7,9 +7,9 @@
 ## Current Status
 
 - 阶段：P1 B7 accepted，G3 acceptance aligned
-- 状态：generator 布局对齐 + AT fixtures 就绪
+- 状态：G3 验收 14/14 passed，待 Human 审批发布
 - 当前批次：B7（完成）
-- 当前任务：无（待 Human G3 复核）
+- 当前任务：Human 审批发布（G3）
 - 质量分：93（B7）
 
 ## Completed Work
@@ -58,8 +58,8 @@
 
 ## Next Steps
 
-1. Human 按 `docs/harness/validation/acceptance-tests.yaml` 做 G3 全量复核/签字。
-2. 如需严格 AT-12 CLI 退出码语义，补充 path-traversal draft 场景。
+1. Human Approver 审阅 `docs/artifacts/qa/G3-acceptance.yaml` 并签字批准 MVP 发布。
+2. 发布后按残留项清单处理 low/medium findings。
 
 ## B7 Evidence
 
