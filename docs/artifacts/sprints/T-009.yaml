@@ -1,0 +1,61 @@
+task_id: T-009
+module_id: generator-engine
+contract_version: "1.0.0"
+status: approved
+created_at: "2026-12-04"
+
+scope:
+  in:
+    - internal/engine/generator HarnessGenerator 实现
+    - pkg/schema 包结构
+    - 原子写入、路径安全、确定性序列化
+    - 单元测试与 golden package
+  out:
+    - CLI 集成
+    - LLM 调用
+
+inputs:
+  - docs/harness/contracts/global-schema.yaml
+  - docs/harness/contracts/module-contracts.yaml#generator-engine
+  - docs/harness/validation/quality-gates.yaml#G1
+
+outputs:
+  - internal/engine/generator/generator.go
+  - internal/engine/generator/generator_test.go
+  - pkg/schema/schema.go
+  - docs/artifacts/implementation/T-009-selfcheck.txt
+  - docs/artifacts/qa/T-009-qa.yaml
+
+dependencies:
+  - core-domain
+  - validation-engine (contract)
+
+success_criteria:
+  - 合法草稿生成完整目录和 manifest
+  - 失败报告不产生 package
+  - 路径穿越输入被拒绝
+  - 两次生成字节级一致
+  - 产物不含绝对路径、密钥、未替换占位符
+
+failure_criteria:
+  - report.passed=false 时生成
+  - 路径穿越或写出目标目录
+  - 非确定性输出
+  - 跨模块 import 或非标准库依赖
+
+verification:
+  commands:
+    - gofmt -l .
+    - go vet ./...
+    - go test ./...
+    - go test -race ./...
+    - go test -cover ./...
+  evidence:
+    - docs/artifacts/implementation/T-009-selfcheck.txt
+    - docs/artifacts/qa/T-009-qa.yaml
+
+deliverables:
+  - HarnessGenerator
+  - 产物模板与 golden package
+  - pkg/schema 包结构
+  - 路径安全和原子写入测试

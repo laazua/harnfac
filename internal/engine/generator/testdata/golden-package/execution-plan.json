@@ -1,0 +1,28 @@
+{
+  "batches": [
+    {
+      "id": "B0",
+      "modules": [
+        "user-module"
+      ],
+      "entry": [
+        "e"
+      ],
+      "exit": [
+        "x"
+      ]
+    },
+    {
+      "id": "B1",
+      "modules": [
+        "order-module"
+      ],
+      "entry": [
+        "e"
+      ],
+      "exit": [
+        "x"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "version": "1.0.0",
+  "global_schema": "global-schema.yaml",
+  "modules": [
+    {
+      "module": "order-module",
+      "version": "1.0.0",
+      "status": "approved",
+      "provides": [
+        {
+          "id": "order.create",
+          "kind": "api",
+          "description": "d"
+        }
+      ],
+      "consumes": [
+        {
+          "module": "user-module",
+          "interface": "user.get",
+          "type": "contract"
+        }
+      ],
+      "owns": [
+        "Order"
+      ],
+      "constraints": [
+        "c"
+      ],
+      "acceptance": [
+        "a"
+      ]
+    },
+    {
+      "module": "user-module",
+      "version": "1.0.0",
+      "status": "approved",
+      "provides": [
+        {
+          "id": "user.get",
+          "kind": "api",
+          "description": "d"
+        }
+      ],
+      "owns": [
+        "User"
+      ],
+      "constraints": [
+        "c"
+      ],
+      "acceptance": [
+        "a"
+      ]
+    }
+  ],
+  "apis": [
+    {
+      "id": "order.create",
+      "module": "order-module",
+      "method": "POST",
+      "path": "/orders",
+      "response_schema": "Order"
+    },
+    {
+      "id": "user.get",
+      "module": "user-module",
+      "method": "GET",
+      "path": "/users/{id}",
+      "response_schema": "User"
+    }
+  ]
+}

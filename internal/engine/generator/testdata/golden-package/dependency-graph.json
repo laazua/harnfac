@@ -1,0 +1,46 @@
+{
+  "nodes": [
+    {
+      "id": "user-module",
+      "level": 0
+    },
+    {
+      "id": "order-module",
+      "level": 1
+    }
+  ],
+  "edges": [
+    {
+      "module": "order-module",
+      "depends_on": "user-module",
+      "type": "contract",
+      "reason": "consumes"
+    }
+  ],
+  "batches": [
+    {
+      "id": "B0",
+      "modules": [
+        "user-module"
+      ],
+      "entry": [
+        "e"
+      ],
+      "exit": [
+        "x"
+      ]
+    },
+    {
+      "id": "B1",
+      "modules": [
+        "order-module"
+      ],
+      "entry": [
+        "e"
+      ],
+      "exit": [
+        "x"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "findings": [],
+  "score": {
+    "total": 100,
+    "dimensions": {
+      "agent_capability_matching": 10,
+      "contract_completeness": 20,
+      "data_flow_consistency": 15,
+      "dependency_and_parallelism": 10,
+      "module_boundary_quality": 15,
+      "requirement_coverage": 20,
+      "testability_and_recoverability": 10
+    }
+  },
+  "checked_at": "2026-12-04T00:00:00Z"
+}

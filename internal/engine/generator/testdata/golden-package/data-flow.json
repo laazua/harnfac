@@ -1,0 +1,13 @@
+{
+  "flows": [
+    {
+      "id": "df-01",
+      "from_module": "user-module",
+      "to_module": "order-module",
+      "artifact": "user.get",
+      "protocol": "interface-call",
+      "delivery": "sync",
+      "schema": "user.get"
+    }
+  ]
+}

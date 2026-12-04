@@ -6,11 +6,11 @@
 
 ```yaml
 project: harnfac
-phase: P1-b4-accepted
-status: b4_accepted_ready_for_b5
-current_batch: B4
-current_task: T-008
-quality_score: 97
+phase: P1-b5-accepted
+status: b5_accepted_ready_for_b6
+current_batch: B5
+current_task: T-009
+quality_score: 94
 last_updated: "2026-12-04"
 ```
 
@@ -23,7 +23,7 @@ last_updated: "2026-12-04"
 | B2 | architecture-engine, dependency-engine | accepted | G1 |
 | B3 | module-engine, agent-designer | accepted | G1 |
 | B4 | validation-engine | accepted | G1 |
-| B5 | generator-engine | pending | G1 |
+| B5 | generator-engine | accepted | G1 |
 | B6 | app | pending | G2 |
 | B7 | integration | pending | G3 |
 
@@ -39,14 +39,14 @@ last_updated: "2026-12-04"
 | T-006 | module-engine | B3 | accepted | team-analysis | docs/artifacts/qa/T-006-qa.yaml |
 | T-007 | agent-designer | B3 | accepted | team-output | docs/artifacts/qa/T-007-qa.yaml |
 | T-008 | validation-engine | B4 | accepted | team-output | docs/artifacts/qa/T-008-qa.yaml |
-| T-009 | generator-engine | B5 | pending | team-output | - |
+| T-009 | generator-engine | B5 | accepted | team-output | docs/artifacts/qa/T-009-qa.yaml |
 | T-010 | app | B6 | pending | team-integration | - |
 | T-011 | integration | B7 | pending | team-integration | - |
 
 ## Current Work
 
-- B1/B2/B3/B4 完成。
-- T-008 validation-engine：accepted（97/100）；QA F-001 已修复（稳定排序+确定性 ID），F-002/F-003/F-004 medium/low open。
+- B1/B2/B3/B4/B5 完成。
+- T-009 generator-engine：accepted（94/100）；QA F-001-F-005 已修复，F-006 low open。
 
 ## Blockers
 
@@ -61,9 +61,8 @@ last_updated: "2026-12-04"
 
 ## Next Action
 
-1. 启动 B5：T-009 generator-engine，按 Sprint Contract → 实现 → G1 → 独立 QA 执行。
-2. QA 通过后推进 B6 app。
-3. 保持 `docs/artifacts/` 作为唯一过程产物目录。
+1. 启动 B6：T-010 app，按 Sprint Contract → 实现 → G1/G2 → 独立 QA 执行。
+2. 保持 `docs/artifacts/` 作为唯一过程产物目录。
 
 ## Update Rule
 

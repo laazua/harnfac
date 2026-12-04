@@ -1,0 +1,106 @@
+status: passed
+contract_version: "1.0.0"
+summary: >
+  复验 T-009 generator-engine QA 修复。F-001~F-005 已验证修复：绝对路径扫描扩展并覆盖 manifest，
+  outDir 安全校验收紧并阻止 cwd/root 写入，generator_test 去除跨模块 internal import，".."
+  误判改为路径段判断，golden-package 与 pkg/schema 测试已补齐。独立 overlay 探针与仓库级
+  gofmt/vet/test/race/cover 全部通过。未发现新的 critical/high 问题；保留一个低严重度残余观察
+  （/workspaces 前缀未被绝对路径正则显式覆盖）。T-009 可标记 accepted。
+checks_run:
+  - name: gofmt
+    command: "gofmt -l ."
+    result: pass
+    evidence: "仓库根目录执行，输出为空（行数 0）。"
+  - name: go vet
+    command: "go vet ./..."
+    result: pass
+    evidence: "无输出，退出码 0。"
+  - name: go test
+    command: "go test -count=1 ./..."
+    result: pass
+    evidence: "全部包 ok：domain, agent, architecture, contract, dependency, generator, module, requirement, validation, pkg/schema。"
+  - name: go test -race
+    command: "go test -race -count=1 ./..."
+    result: pass
+    evidence: "全部包 ok（-race），generator 1.270s，pkg/schema 1.017s。"
+  - name: go test -cover
+    command: "go test -cover -count=1 ./..."
+    result: pass
+    evidence: "generator 76.9%; domain 92.8%; agent 90.0%; architecture 91.9%; contract 86.4%; dependency 86.1%; module 92.5%; requirement 89.9%; validation 89.8%; pkg/schema [no statements]。"
+  - name: overlay probe
+    command: "cp -a repo /tmp/opencode/harnfac-probe; add probe_qacheck_test.go; go test -run TestProbeQA -count=1 ./internal/engine/generator/..."
+    result: pass
+    evidence: "7 个探针全部 PASS：ReportPassedFalseNoGenerate、TmpAbsolutePathRejected、ManifestAbsolutePathRejected、ManifestPlaceholderRejected、OutDirDotRejected、MyDotDotDirAllowed、ByteIdentical。"
+  - name: code review
+    command: "manual review"
+    result: pass
+    evidence: "审查 generator.go/generator_test.go/schema.go/schema_test.go/testdata/golden-package；确认 F-001~F-005 修复点落地。"
+findings:
+  - id: F-001
+    severity: high
+    criterion: "产物不含绝对路径、密钥、未替换占位符（T-009 success_criteria#5, global-schema invariant, quality-gates G1 hard_fail）"
+    expected: "生成器应拒绝常见绝对路径形态，并扫描所有写入产物（含 manifest）。"
+    actual: "已修复。absolutePathRE 扩展覆盖 /tmp,/usr,/workspace,/bin,/sbin,/lib,/lib64,/proc,/sys,/dev,/run；scanContent 在 validatePackage 扫描所有 pkg.Files，并在 writePackage 写盘前扫描 manifestContent。"
+    evidence: "generator.go:19 regex; :147 scanContent(f.Path,f.Content); :218 scanContent(schema.ManifestFile, string(manifestContent)). Overlay 探针 TmpAbsolutePathRejected、ManifestAbsolutePathRejected、ManifestPlaceholderRejected 通过。"
+    reproduction: "见 overlay probe TestProbeQA_TmpAbsolutePathRejected/ManifestAbsolutePathRejected/ManifestPlaceholderRejected。"
+    suggested_fix: "无（已修复）。可选增强：补充 /workspaces 等少见前缀或采用更通用的 Unix 绝对路径策略并做白名单控制。"
+    status: resolved
+  - id: F-002
+    severity: high
+    criterion: "输出路径必须限制在目标目录内，禁止路径穿越；写入应安全、避免破坏性行为（module-contracts generator-engine constraints, G1 安全要求）"
+    expected: "validateOutDir/writePackage 应拒绝 '.'、根路径、cwd 等危险 outDir，避免 RemoveAll 破坏非预期目录。"
+    actual: "已修复。validateOutDir 拒绝空白、'.'、分隔符根、Windows volume root、'..' 路径段穿越；writePackage 拒绝 absOut 根和当前工作目录，并在安全 temp dir + rename 流程中写入。"
+    evidence: "generator.go:60-75 validateOutDir; :186-196 writePackage absOut/root/cwd 检查; :237-243 RemoveAll+Rename。Overlay 探针 OutDirDotRejected 通过。"
+    reproduction: "见 overlay probe TestProbeQA_OutDirDotRejected。"
+    suggested_fix: "无（已修复）。"
+    status: resolved
+  - id: F-003
+    severity: medium
+    criterion: "无跨模块 internal import（T-009 failure_criteria, quality-gates G1）"
+    expected: "generator-engine 模块生产代码和测试不应跨模块 import 其他 internal/engine/* 实现。"
+    actual: "已修复。generator_test.go 仅 import domain 和 generator，passingReport 使用手工构造的 ValidationReport fixture。"
+    evidence: "internal/engine/generator/generator_test.go import 块无 internal/engine/validation；passingReport 在 :69-88 手工构造。"
+    reproduction: "审查 generator_test.go imports。"
+    suggested_fix: "无（已修复）。"
+    status: resolved
+  - id: F-004
+    severity: medium
+    criterion: "路径穿越输入被拒绝；outDir 校验应正确且不误伤合法路径（T-009 success_criteria#3）"
+    expected: "合法包含 '..' 字符序列但非路径穿越段的目录名不应被误拒绝。"
+    actual: "已修复。validateOutDir 使用 clean == \"..\" || strings.HasPrefix(clean, \"..\"+sep) 判断路径穿越，不再使用裸 contains(\"..\")。"
+    evidence: "generator.go:68。Overlay 探针 MyDotDotDirAllowed 通过。"
+    reproduction: "见 overlay probe TestProbeQA_MyDotDotDirAllowed。"
+    suggested_fix: "无（已修复）。"
+    status: resolved
+  - id: F-005
+    severity: low
+    criterion: "交付物完整性与可审计性（T-009 deliverables: 产物模板与 golden package；pkg/schema 包结构）"
+    expected: "应提供完整 golden package fixture 和 pkg/schema 最小测试。"
+    actual: "已修复。testdata/golden-package 包含 manifest 和全部 10 个生成文件；pkg/schema/schema_test.go 存在并通过。"
+    evidence: "testdata/golden-package 含 agent-plan/architecture/contracts/data-flow/dependency-graph/execution-plan/manifest/modules/project/requirement/validation-report 共 11 文件；go test -count=1 ./pkg/schema/... ok；schema_test.go 验证 Version/ManifestFile。"
+    reproduction: "ls internal/engine/generator/testdata/golden-package; go test -count=1 ./pkg/schema/..."
+    suggested_fix: "无（已修复）。"
+    status: resolved
+  - id: F-006
+    severity: low
+    criterion: "产物不含绝对路径、密钥、未替换占位符（T-009 success_criteria#5, G1 hard_fail）"
+    expected: "绝对路径扫描应覆盖常见 Unix 路径前缀的变体，避免明显漏检。"
+    actual: "absolutePathRE 覆盖 /workspace/ 但未覆盖 /workspaces/ 变体；/workspaces/foo 不会被当前正则匹配。该情况未在本次探针/契约明确要求中触发，为残余观察。"
+    evidence: "generator.go:19 正则包含 workspace 但不含 workspaces；快速语义检查：/workspace/foo 匹配，/workspaces/foo 不匹配。"
+    reproduction: "构造包含 '/workspaces/foo' 的 draft 字段并调用 Generate；当前实现可能不拒绝（未在仓库内执行破坏性验证）。"
+    suggested_fix: "将 workspace 扩展为 workspaces 或使用更通用的绝对路径检测策略（同时保留必要白名单/误报控制），并补回归测试。"
+    status: open
+score:
+  total: 94
+  dimensions:
+    requirement_coverage: 19
+    module_boundary_quality: 14
+    contract_completeness: 19
+    data_flow_consistency: 14
+    dependency_and_parallelism: 9
+    agent_capability_matching: 9
+    testability_and_recoverability: 10
+next_action: >
+  T-009 可标记 accepted。F-001~F-005 已解决，仓库级 gofmt/vet/test/race/cover 与独立 overlay
+  探针均通过。建议后续小修 F-006（补充 /workspaces 等绝对路径前缀或通用策略）并补回归测试，
+  但该低严重度残余不阻塞 T-009 接受。

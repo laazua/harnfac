@@ -1,0 +1,25 @@
+{
+  "teams": [
+    {
+      "id": "team-01",
+      "modules": [
+        "order-module",
+        "user-module"
+      ],
+      "roles": [
+        "evaluator",
+        "generator"
+      ],
+      "budget": {
+        "max_context_tokens": 128000,
+        "max_fix_rounds": 3,
+        "max_wall_clock_minutes": 60
+      }
+    }
+  ],
+  "profiles": [
+    "evaluator",
+    "generator"
+  ],
+  "permissions": "docs/harness/agents/tool-permissions.yaml"
+}
