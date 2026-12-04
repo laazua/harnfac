@@ -1,0 +1,119 @@
+status: passed
+contract_version: "1.0.0"
+summary: >
+  复验通过。Generator 修复已覆盖此前 5 个发现：contract-engine 覆盖率提升到 86.4%（>=85%），
+  schema 引用、API 错误码引用、consume 接口引用、孤立 API/EventContract 均被拒绝并有测试覆盖。
+  独立 overlay 探针验证 F-002~F-005 场景全部返回 contract_violation。G1 相关命令通过，无 critical/high。
+
+checks_run:
+  - name: gofmt -l .
+    command: "gofmt -l ."
+    result: pass
+    exit_code: 0
+    output: ""
+  - name: go vet ./...
+    command: "go vet ./..."
+    result: pass
+    exit_code: 0
+    output: "OK"
+  - name: go test -count=1 ./...
+    command: "go test -count=1 ./..."
+    result: pass
+    exit_code: 0
+    output: |
+      ok  	harnfac/internal/domain	0.010s
+      ok  	harnfac/internal/engine/contract	0.006s
+      ok  	harnfac/internal/engine/requirement	0.012s
+  - name: go test -race -count=1 ./...
+    command: "go test -race -count=1 ./..."
+    result: pass
+    exit_code: 0
+    output: |
+      ok  	harnfac/internal/domain	1.086s
+      ok  	harnfac/internal/engine/contract	1.052s
+      ok  	harnfac/internal/engine/requirement	1.041s
+  - name: go test -cover -count=1 ./...
+    command: "go test -cover -count=1 ./..."
+    result: pass
+    exit_code: 0
+    output: |
+      ok  	harnfac/internal/domain	0.034s	coverage: 93.1% of statements
+      ok  	harnfac/internal/engine/contract	0.015s	coverage: 86.4% of statements
+      ok  	harnfac/internal/engine/requirement	0.018s	coverage: 89.9% of statements
+    notes: "contract-engine 86.4% >= 85%（G1 contract/validation 门槛）。"
+  - name: static review
+    command: "manual code review"
+    result: completed
+    notes: "复审 internal/engine/contract/designer.go, designer_test.go；确认 schema 允许集合=global schema entities ∪ module owns；API 错误码/consume 接口/孤立 API/Event 反向检查已实现；无跨模块 internal import、无非标准库依赖、无猜测补全、初始 frozen 拒绝保留。"
+  - name: independent overlay probes (temp copy, no repo modification)
+    command: "cp -a repo /tmp/opencode/harnfac-eval2; add eval_overlay_test.go; go test ./internal/engine/contract/... -run TestEval -v"
+    result: pass
+    exit_code: 0
+    output: |
+      --- PASS: TestEvalF002_UnresolvableRequestResponseSchema (0.00s)
+      --- PASS: TestEvalF002_UnresolvableEventSchema (0.00s)
+      --- PASS: TestEvalF003_UnknownAPIErrorCode (0.00s)
+      --- PASS: TestEvalF004_UnknownConsumedInterface (0.00s)
+      --- PASS: TestEvalF005_OrphanAPIContract (0.00s)
+      --- PASS: TestEvalF005_OrphanEventContract (0.00s)
+      PASS ok harnfac/internal/engine/contract 0.010s
+
+findings:
+  - id: F-001
+    severity: high
+    status: resolved
+    criterion: "G1 覆盖率门槛：contract/validation >= 85%"
+    expected: "internal/engine/contract 覆盖率 >= 85%。"
+    actual: "复验覆盖率为 86.4%，满足门槛。"
+    evidence: "go test -cover -count=1 ./... 输出：internal/engine/contract coverage: 86.4% of statements。"
+    reproduction: "go test -cover -count=1 ./internal/engine/contract/..."
+    suggested_fix: "已修复。"
+  - id: F-002
+    severity: high
+    status: resolved
+    criterion: "T-003 success_criteria: 所有 schema/module/event 引用可解析"
+    expected: "不可解析的 API request/response schema、Event schema 应返回 contract_violation。"
+    actual: "Designer 校验 request_schema/response_schema/event.schema 属于 global schema entities ∪ 所有模块 owns；独立 overlay 探针验证不可解析 schema 被拒绝。"
+    evidence: "designer.go allowedSchemas 校验；overlay TestEvalF002_* PASS。"
+    reproduction: "构造不存在 schema 名称的 API/Event，Design 返回 contract_violation。"
+    suggested_fix: "已修复。"
+  - id: F-003
+    severity: medium
+    status: resolved
+    criterion: "契约引用完整性：API 错误码引用应可解析"
+    expected: "APIContract.Errors 引用的 code 必须存在于 ContractSet.Errors。"
+    actual: "Designer 校验 API error code 存在；overlay TestEvalF003_UnknownAPIErrorCode PASS。"
+    evidence: "designer.go errorCodes 检查；overlay PASS。"
+    reproduction: "API errors 包含不存在 code 时 Design 返回 contract_violation。"
+    suggested_fix: "已修复。"
+  - id: F-004
+    severity: medium
+    status: resolved
+    criterion: "契约引用完整性：consume 接口引用应可解析"
+    expected: "consumes.module+interface 必须指向目标模块实际 provides 的接口。"
+    actual: "Designer 建立 providedByModule 索引并校验 consumes.interface；overlay TestEvalF004_UnknownConsumedInterface PASS。"
+    evidence: "designer.go consumes 校验；overlay PASS。"
+    reproduction: "consume 引用不存在 interface 时 Design 返回 contract_violation。"
+    suggested_fix: "已修复。"
+  - id: F-005
+    severity: low
+    status: resolved
+    criterion: "契约一致性：API/EventContract 不应孤立于 module provides"
+    expected: "每个 APIContract/EventContract 必须被对应模块 provides 声明。"
+    actual: "Designer 增加反向检查；overlay TestEvalF005_OrphanAPIContract/TestEvalF005_OrphanEventContract PASS。"
+    evidence: "designer.go 反向声明检查；overlay PASS。"
+    reproduction: "添加未在 provides 声明的 API/EventContract 时 Design 返回 contract_violation。"
+    suggested_fix: "已修复。"
+
+score:
+  total: 93
+  dimensions:
+    requirement_coverage: 93
+    module_boundary_quality: 95
+    contract_completeness: 92
+    data_flow_consistency: 92
+    dependency_and_parallelism: 95
+    agent_capability_matching: 90
+    testability_and_recoverability: 93
+
+next_action: "无阻塞项。T-003 可标记 accepted；后续由集成流程按 G2/G3 继续。"

@@ -1,0 +1,18 @@
+T-003 contract-engine self-check (post-QA fixes)
+2026-12-04
+go version go1.27.1 linux/amd64
+===gofmt -l===
+===go vet===
+OK
+===go test===
+ok  	harnfac/internal/domain	(cached)
+ok  	harnfac/internal/engine/contract	0.007s
+ok  	harnfac/internal/engine/requirement	(cached)
+===go test -race===
+ok  	harnfac/internal/domain	(cached)
+ok  	harnfac/internal/engine/contract	(cached)
+ok  	harnfac/internal/engine/requirement	(cached)
+===go test -cover===
+ok  	harnfac/internal/domain	(cached)	coverage: 93.1% of statements
+ok  	harnfac/internal/engine/contract	(cached)	coverage: 86.4% of statements
+ok  	harnfac/internal/engine/requirement	(cached)	coverage: 89.9% of statements

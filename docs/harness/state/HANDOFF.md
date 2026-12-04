@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- 阶段：P1 B1 contract-engine
-- 状态：T-002 accepted，T-003 待启动
-- 当前批次：B1
-- 当前任务：T-003 contract-engine
-- 质量分：92（T-002 最新）
+- 阶段：P1 B1 accepted，B2 ready
+- 状态：T-003 accepted，B1 完成
+- 当前批次：B1（完成）/ B2（待启动）
+- 当前任务：T-004 architecture-engine / T-005 dependency-engine
+- 质量分：93（T-003 最新）
 
 ## Completed Work
 
@@ -24,11 +24,12 @@
 - T-001 core-domain：`go.mod`、43 个实体类型、10 个 Port、错误码、领域不变量与测试完成。
 - G1 自检通过：gofmt 干净、vet 通过、test/race 通过、覆盖率 93.1%。
 - T-001 独立 QA 最终 97/100，无 critical/high，已标记 accepted。
-- T-002 requirement-engine：accepted（92/100），G1 通过，QA 见 `docs/artifacts/qa/T-002-qa.yaml`。
+- T-002 requirement-engine：accepted（92/100），QA 见 `docs/artifacts/qa/T-002-qa.yaml`。
+- T-003 contract-engine：accepted（93/100），QA 见 `docs/artifacts/qa/T-003-qa.yaml`。
 
 ## In Progress
 
-- 无。T-003 contract-engine 待启动。
+- 无。B1 完成，B2 待启动。
 
 ## Known Issues
 
@@ -50,9 +51,8 @@
 
 ## Next Steps
 
-1. 启动 T-003 contract-engine：读契约，写 Sprint Contract，实现并跑 G1。
-2. 独立 QA 通过后标记 T-003 accepted，完成 B1。
-3. 保持过程产物只写 `docs/artifacts/`，根目录不新增目录。
+1. 启动 B2：T-004 architecture-engine、T-005 dependency-engine，按 Sprint Contract → 实现 → G1 → 独立 QA 执行。
+2. 保持过程产物只写 `docs/artifacts/`，根目录不新增目录。
 
 ## Constraints
 

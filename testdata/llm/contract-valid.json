@@ -1,0 +1,71 @@
+{
+  "version": "1.0.0",
+  "global_schema": "global-schema.yaml",
+  "modules": [
+    {
+      "module": "order-module",
+      "version": "1.0.0",
+      "status": "draft",
+      "provides": [
+        {"id": "order.create", "kind": "api", "description": "Create an order"}
+      ],
+      "consumes": [
+        {"module": "user-module", "interface": "user.get", "type": "contract"}
+      ],
+      "owns": ["Order"],
+      "emits": [],
+      "accepts": [],
+      "constraints": ["must not access user storage directly"],
+      "acceptance": ["order can be created"]
+    },
+    {
+      "module": "user-module",
+      "version": "1.0.0",
+      "status": "draft",
+      "provides": [
+        {"id": "user.get", "kind": "api", "description": "Read a user"}
+      ],
+      "consumes": [],
+      "owns": ["User"],
+      "emits": [],
+      "accepts": [],
+      "constraints": ["must not write orders"],
+      "acceptance": ["user can be read"]
+    }
+  ],
+  "apis": [
+    {
+      "id": "order.create",
+      "module": "order-module",
+      "method": "POST",
+      "path": "/orders",
+      "request_schema": "Order",
+      "response_schema": "Order",
+      "errors": ["ORDER_INVALID"]
+    },
+    {
+      "id": "user.get",
+      "module": "user-module",
+      "method": "GET",
+      "path": "/users/{id}",
+      "request_schema": "",
+      "response_schema": "User",
+      "errors": ["USER_NOT_FOUND"]
+    }
+  ],
+  "events": [],
+  "errors": [
+    {
+      "code": "ORDER_INVALID",
+      "http_status": 400,
+      "retryable": false,
+      "description": "Order is invalid"
+    },
+    {
+      "code": "USER_NOT_FOUND",
+      "http_status": 404,
+      "retryable": false,
+      "description": "User not found"
+    }
+  ]
+}

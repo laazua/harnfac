@@ -6,11 +6,11 @@
 
 ```yaml
 project: harnfac
-phase: P1-b1-requirement-engine
-status: b1_in_progress
+phase: P1-b1-accepted
+status: b1_accepted_ready_for_b2
 current_batch: B1
 current_task: T-003
-quality_score: 92
+quality_score: 93
 last_updated: "2026-12-04"
 ```
 
@@ -19,7 +19,7 @@ last_updated: "2026-12-04"
 | Batch | Modules | Status | Gate |
 |---|---|---|---|
 | B0 | core-domain | accepted | G1 |
-| B1 | requirement-engine, contract-engine | in_progress | G1 |
+| B1 | requirement-engine, contract-engine | accepted | G1 |
 | B2 | architecture-engine, dependency-engine | pending | G1 |
 | B3 | module-engine, agent-designer | pending | G1 |
 | B4 | validation-engine | pending | G1 |
@@ -33,7 +33,7 @@ last_updated: "2026-12-04"
 |---|---|---|---|---|---|
 | T-001 | core-domain | B0 | accepted | team-core | docs/artifacts/qa/T-001-qa.yaml |
 | T-002 | requirement-engine | B1 | accepted | team-analysis | docs/artifacts/qa/T-002-qa.yaml |
-| T-003 | contract-engine | B1 | pending | team-contract | - |
+| T-003 | contract-engine | B1 | accepted | team-contract | docs/artifacts/qa/T-003-qa.yaml |
 | T-004 | architecture-engine | B2 | pending | team-analysis | - |
 | T-005 | dependency-engine | B2 | pending | team-contract | - |
 | T-006 | module-engine | B3 | pending | team-analysis | - |
@@ -46,8 +46,8 @@ last_updated: "2026-12-04"
 ## Current Work
 
 - T-001 core-domain：accepted（97/100）。
-- T-002 requirement-engine：accepted（92/100），残留 medium 启发式风险已记录，不阻塞。
-- T-003 contract-engine：pending，B1 下一任务。
+- T-002 requirement-engine：accepted（92/100）。
+- T-003 contract-engine：accepted（93/100），B1 通过。
 
 ## Blockers
 
@@ -62,8 +62,8 @@ last_updated: "2026-12-04"
 
 ## Next Action
 
-1. 启动 T-003 contract-engine：读 module contract，写 Sprint Contract，实现并跑 G1。
-2. 独立 QA 通过后标记 T-003 accepted，完成 B1。
+1. 启动 B2：T-004 architecture-engine、T-005 dependency-engine（可并行，按契约与 fixture 就绪原则）。
+2. 每个任务按 Sprint Contract → 实现 → G1 → 独立 QA → 状态更新执行。
 3. 保持 `docs/artifacts/` 作为唯一过程产物目录。
 
 ## Update Rule
