@@ -1,0 +1,113 @@
+schema_version: quality-gates/v1
+project: harnfac
+policy:
+  fail_closed: true
+  total_score_cannot_override_hard_fail: true
+  waiver:
+    allowed_for: [low, medium]
+    forbidden_for: [critical, high]
+    requires: human-approver
+
+gates:
+  G0:
+    name: Harness Bootstrap
+    applies_to: 项目启动
+    checks:
+      - 目标、范围、非目标已记录
+      - 模块契约全部 approved/frozen
+      - 依赖 DAG 无环
+      - 每个模块有验收标准
+      - 没有任何模块依赖未批准契约
+    exit:
+      - Harness 可被团队执行
+      - 状态文件初始化为 P0
+
+  G1:
+    name: Module Gate
+    applies_to: 每个模块任务
+    checks:
+      - 实现符合模块契约
+      - 只修改分配模块
+      - 没有跨模块 internal import
+      - 没有未批准的新依赖
+      - 没有修改 frozen 契约
+      - 单元测试覆盖新增分支
+      - gofmt -l . 为空
+      - go vet ./... 通过
+      - go test ./... 通过
+      - go test -race ./... 通过
+      - 覆盖率 overall >= 70
+      - core-domain >= 80
+      - contract/validation >= 85
+      - QA 报告无 critical/high
+    commands:
+      - gofmt -l .
+      - go vet ./...
+      - go test ./...
+      - go test -race ./...
+      - go test -cover ./...
+    hard_fails:
+      - 伪造或跳过测试
+      - 契约未批准就开始实现
+      - 生成产物含密钥或绝对路径
+
+  G2:
+    name: Integration Gate
+    applies_to: 模块合并到主干
+    checks:
+      - 所有模块编译通过
+      - 全量测试与 race 测试通过
+      - ContractSet 引用完整
+      - DependencyGraph 无环且批次合法
+      - DataFlowGraph 闭合
+      - golden package 一致
+      - 同一输入重复生成结果稳定
+      - CLI 端到端通过
+      - 质量分 >= 85
+      - 无 critical/high
+    commands:
+      - go build ./...
+      - go vet ./...
+      - go test ./...
+      - go test -race ./...
+      - go run ./cmd/harnfac generate --goal testdata/projects/sample-web.md --out /tmp/harness-out
+      - go run ./cmd/harnfac validate /tmp/harness-out
+
+  G3:
+    name: Release Gate
+    applies_to: MVP 发布
+    checks:
+      - acceptance-tests 全部通过
+      - 质量分 >= 85
+      - 无 critical/high
+      - 文档、状态、决策、交接已更新
+      - 无未解决 blocking question
+      - Human Approver 批准
+    exit:
+      - 可交付 harnfac MVP
+
+quality_score:
+  weights:
+    requirement_coverage: 20
+    module_boundary_quality: 15
+    contract_completeness: 20
+    data_flow_consistency: 15
+    dependency_and_parallelism: 10
+    agent_capability_matching: 10
+    testability_and_recoverability: 10
+  pass_threshold: 85
+  dimensions:
+    requirement_coverage:
+      checks: [每个 capability 映射到模块, 每个模块可追溯到需求]
+    module_boundary_quality:
+      checks: [职责单一, 业务边界优先, 无过度拆分]
+    contract_completeness:
+      checks: [输入输出完整, 引用可解析, 所有权唯一]
+    data_flow_consistency:
+      checks: [生产者消费者存在, schema 匹配, 错误路径明确]
+    dependency_and_parallelism:
+      checks: [无环, 批次合法, 并行空间合理]
+    agent_capability_matching:
+      checks: [角色覆盖, 独立评估, 工具权限足够, 预算合理]
+    testability_and_recoverability:
+      checks: [验收可执行, 失败可回滚, 状态可恢复]

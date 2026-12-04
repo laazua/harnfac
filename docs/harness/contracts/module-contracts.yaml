@@ -1,0 +1,411 @@
+schema_version: contract-registry/v1
+project: harnfac
+global_schema: contracts/global-schema.yaml
+change_policy: approval_required
+
+modules:
+  - id: core-domain
+    version: 1.0.0
+    status: frozen
+    path: internal/domain
+    team: team-core
+    depends_on: []
+    responsibility: 定义所有模块共享的领域类型、Port、错误和状态机。
+    owns:
+      - harnfac 实体与枚举
+      - Go Port 接口
+      - 错误分类与退出码
+      - 领域级不变量校验函数
+    provides:
+      - id: domain.types
+        kind: data
+        description: 全局 Schema 中声明的所有实体与枚举
+      - id: domain.ports
+        kind: data
+        description: LLM、Analyzer、Designer、Validator、Generator、Pipeline 接口
+      - id: domain.errors
+        kind: data
+        description: 稳定错误码与错误包装
+    consumes: []
+    constraints:
+      - 只依赖 Go 标准库。
+      - 不包含 LLM 调用、文件写入、网络请求或 YAML/JSON 序列化。
+      - 不 import 任何 engine 或 app 包。
+      - 类型字段一旦冻结，修改必须提升 major 版本并走变更审批。
+    deliverables:
+      - internal/domain 下的类型、接口、错误和单元测试
+      - 领域不变量测试
+    acceptance:
+      - go test ./internal/domain 通过。
+      - 全局 Schema 中每个实体都有对应 Go 类型或明确的映射说明。
+      - 所有 Port 可被 fake 实现，测试不需要网络。
+      - 领域校验覆盖：空目标、重复模块 ID、无主数据、无验收标准。
+
+  - id: requirement-engine
+    version: 1.0.0
+    status: approved
+    path: internal/engine/requirement
+    team: team-analysis
+    depends_on: [core-domain]
+    responsibility: 把自然语言目标转成可追踪、可审核的需求规格。
+    owns:
+      - 需求提取与归一化
+      - 置信度标注规则
+      - 阻塞性问题识别
+    provides:
+      - id: requirement.analyzer
+        kind: data
+        description: RequirementAnalyzer Port 实现
+    consumes:
+      - module: core-domain
+        interface: domain.ports
+        type: compile
+      - module: core-domain
+        interface: domain.types
+        type: compile
+    constraints:
+      - 用户未明确提出的内容不得标记为 confirmed。
+      - 影响架构的未知项必须进入 questions，并标记 blocking。
+      - 不产出架构、模块或技术选型。
+      - LLM 输出必须经过结构校验；解析失败返回错误，不得猜测补全。
+    deliverables:
+      - RequirementAnalyzer 实现
+      - prompt 模板与 fixture
+      - 单元测试与 golden 需求规格
+    acceptance:
+      - 三个样例目标均产出至少一个 capability。
+      - 模糊目标能产出 blocking question。
+      - 非法 LLM 响应返回明确错误。
+      - 同一 fixture 输入输出稳定。
+      - 需求中的每条 capability 都有 id、confidence、source。
+
+  - id: architecture-engine
+    version: 1.0.0
+    status: approved
+    path: internal/engine/architecture
+    team: team-analysis
+    depends_on: [core-domain, requirement-engine]
+    responsibility: 根据需求生成架构风格、技术栈、组件和边界建议。
+    owns:
+      - 架构风格选择
+      - 技术栈建议
+      - 架构决策记录
+      - 初步边界划分
+    provides:
+      - id: architecture.designer
+        kind: data
+        description: ArchitectureDesigner Port 实现
+    consumes:
+      - module: requirement-engine
+        interface: requirement.analyzer
+        type: contract
+    constraints:
+      - 不得在需求未确认时擅自增加核心能力。
+      - 技术选型必须给出理由；重大未知必须记录为假设。
+      - 只定义 What 和边界，不写详细 API 契约。
+      - 架构必须能映射回 RequirementSpec 的 capability。
+    deliverables:
+      - ArchitectureDesigner 实现
+      - 架构决策模板与 fixture
+      - 单元测试与 golden 架构规格
+    acceptance:
+      - 每个 capability 至少被一个 component 或 boundary 覆盖。
+      - 输出包含 stack、components、boundaries、decisions。
+      - 空需求或无效需求返回错误。
+      - 同一 fixture 输出稳定。
+
+  - id: module-engine
+    version: 1.0.0
+    status: approved
+    path: internal/engine/module
+    team: team-analysis
+    depends_on: [core-domain, architecture-engine]
+    responsibility: 按业务能力拆分模块，明确职责、范围和数据所有权。
+    owns:
+      - 模块边界
+      - 模块职责与范围
+      - 数据所有权分配
+    provides:
+      - id: module.decomposer
+        kind: data
+        description: ModuleDecomposer Port 实现
+    consumes:
+      - module: architecture-engine
+        interface: architecture.designer
+        type: contract
+    constraints:
+      - 按业务边界拆分，不按 Controller/Service/Repository 拆分。
+      - 每个模块必须有唯一职责、至少一个 owns 和至少一个验收标准。
+      - 同一数据实体只能有一个所有者。
+      - 模块数量必须由业务边界决定，不得为并发而过度拆分。
+    deliverables:
+      - ModuleDecomposer 实现
+      - 模块模板与 fixture
+      - 数据所有权冲突测试
+    acceptance:
+      - 每个 capability 映射到至少一个模块。
+      - 模块 ID 唯一且符合 id 规则。
+      - 无重复数据所有权。
+      - 每个模块包含 provides、deliverables、acceptance。
+      - 同一 fixture 输出稳定。
+
+  - id: contract-engine
+    version: 1.0.0
+    status: approved
+    path: internal/engine/contract
+    team: team-contract
+    depends_on: [core-domain]
+    responsibility: 为模块生成全局 Schema 引用、API、事件、错误、安全和所有权契约。
+    owns:
+      - 契约生成
+      - 契约引用完整性
+      - 契约版本与状态
+    provides:
+      - id: contract.designer
+        kind: data
+        description: ContractDesigner Port 实现
+    consumes:
+      - module: core-domain
+        interface: domain.types
+        type: compile
+    constraints:
+      - 公共数据结构必须引用 global schema，不得各模块重复定义。
+      - 金额使用十进制定点语义，不使用浮点数。
+      - 契约初始状态不得直接 frozen；冻结需要人工批准。
+      - 生成后必须做引用、唯一性、所有权冲突检查。
+      - 不决定调度顺序。
+    deliverables:
+      - ContractDesigner 实现
+      - 契约 Schema 模板与 fixture
+      - 引用完整性和冲突测试
+    acceptance:
+      - 每个 provides 都有对应契约条目。
+      - 所有 schema/module/event 引用可解析。
+      - API 路径和方法组合唯一。
+      - 无数据所有权冲突。
+      - 非法引用返回 contract_violation。
+
+  - id: dependency-engine
+    version: 1.0.0
+    status: approved
+    path: internal/engine/dependency
+    team: team-contract
+    depends_on: [core-domain, contract-engine]
+    responsibility: 从契约推导数据流图、开发依赖 DAG 和并行执行计划。
+    owns:
+      - DAG 构建与环检测
+      - 拓扑分批
+      - 数据流闭合检查
+    provides:
+      - id: dependency.analyzer
+        kind: data
+        description: DependencyAnalyzer Port 实现
+    consumes:
+      - module: contract-engine
+        interface: contract.designer
+        type: contract
+    constraints:
+      - 区分运行时数据流和开发依赖，不混为一张图。
+      - 并行批次必须满足拓扑顺序。
+      - 下游可基于已批准契约和 fixture 开发，不要求上游代码完成。
+      - 有环时返回错误，不得输出部分执行计划。
+    deliverables:
+      - DependencyAnalyzer 实现
+      - DAG/数据流 fixture
+      - 环检测与分批测试
+    acceptance:
+      - 样例契约生成无环 DAG。
+      - 人为注入环时返回 contract_violation。
+      - 每个数据流的生产者和消费者都存在。
+      - 批次覆盖所有模块且顺序合法。
+      - 同一 fixture 输出稳定。
+
+  - id: agent-designer
+    version: 1.0.0
+    status: approved
+    path: internal/engine/agent
+    team: team-output
+    depends_on: [core-domain, module-engine, contract-engine]
+    responsibility: 为模块设计 Agent Team、角色、预算和工具权限建议。
+    owns:
+      - 团队模板
+      - 角色组合
+      - 资源预算
+    provides:
+      - id: agent.designer
+        kind: data
+        description: AgentTeamDesigner Port 实现
+    consumes:
+      - module: module-engine
+        interface: module.decomposer
+        type: contract
+      - module: contract-engine
+        interface: contract.designer
+        type: contract
+    constraints:
+      - 每个团队至少包含生成角色和独立评估角色。
+      - 不得无限创建 Agent；必须受预算和并发上限约束。
+      - 高风险模块应配置安全或独立评估角色。
+      - 只输出声明式配置，不启动 Agent。
+    deliverables:
+      - AgentTeamDesigner 实现
+      - 团队模板与 fixture
+      - 预算与角色覆盖测试
+    acceptance:
+      - 每个模块至少属于一个团队。
+      - 每个团队有 Generator 与 Evaluator，且不是同一角色。
+      - 团队数量不超过 max_parallel_teams 的可调度范围。
+      - 所有角色引用已定义的 agent profile。
+      - 同一 fixture 输出稳定。
+
+  - id: validation-engine
+    version: 1.0.0
+    status: approved
+    path: internal/engine/validation
+    team: team-output
+    depends_on: [core-domain, requirement-engine, architecture-engine, module-engine, contract-engine, dependency-engine, agent-designer]
+    responsibility: 对完整 Harness 草稿执行确定性校验并计算质量分。
+    owns:
+      - 硬性规则
+      - 质量评分
+      - 问题清单
+    provides:
+      - id: validation.validator
+        kind: data
+        description: HarnessValidator Port 实现
+    consumes:
+      - module: requirement-engine
+        interface: requirement.analyzer
+        type: contract
+      - module: architecture-engine
+        interface: architecture.designer
+        type: contract
+      - module: module-engine
+        interface: module.decomposer
+        type: contract
+      - module: contract-engine
+        interface: contract.designer
+        type: contract
+      - module: dependency-engine
+        interface: dependency.analyzer
+        type: contract
+      - module: agent-designer
+        interface: agent.designer
+        type: contract
+    constraints:
+      - 硬性校验不得调用 LLM。
+      - 评分不能覆盖硬性失败；任一 critical 直接 passed=false。
+      - 每个 finding 必须包含 criterion、expected、actual、evidence。
+      - 权重固定为 20/15/20/15/10/10/10。
+    deliverables:
+      - HarnessValidator 实现
+      - 规则表、评分器与 fixture
+      - 硬性失败和边界测试
+    acceptance:
+      - 无环、全覆盖、契约完整的样例通过。
+      - 注入环、缺契约、缺验收、需求未映射时失败。
+      - 分数在 0..100，维度完整。
+      - critical finding 存在时 passed 必为 false。
+      - 同一输入输出稳定。
+
+  - id: generator-engine
+    version: 1.0.0
+    status: approved
+    path: internal/engine/generator
+    team: team-output
+    depends_on: [core-domain, validation-engine]
+    responsibility: 把通过校验的草稿序列化为标准 Harness Package。
+    owns:
+      - 产物布局
+      - 确定性序列化
+      - 原子写入与 manifest
+      - pkg/schema 导出结构
+    provides:
+      - id: generator.generator
+        kind: data
+        description: HarnessGenerator Port 实现
+    consumes:
+      - module: validation-engine
+        interface: validation.validator
+        type: contract
+    constraints:
+      - report.passed=false 时拒绝生成。
+      - 输出路径必须限制在目标目录内，禁止路径穿越。
+      - 所有列表稳定排序，YAML/JSON 格式固定。
+      - 不修改草稿，不补设计内容。
+      - 写入采用临时文件 + rename，避免半成品。
+    deliverables:
+      - HarnessGenerator 实现
+      - 产物模板与 golden package
+      - pkg/schema 包结构
+      - 路径安全和原子写入测试
+    acceptance:
+      - 合法草稿生成完整目录和 manifest。
+      - 失败报告不产生 package。
+      - 路径穿越输入被拒绝。
+      - 两次生成字节级一致。
+      - 产物不含绝对路径、密钥、未替换占位符。
+
+  - id: app
+    version: 1.0.0
+    status: approved
+    path: internal/app
+    team: team-integration
+    depends_on: [core-domain, requirement-engine, architecture-engine, module-engine, contract-engine, dependency-engine, agent-designer, validation-engine, generator-engine]
+    responsibility: 装配流水线、CLI 命令、配置、日志和错误映射。
+    owns:
+      - Pipeline 实现
+      - CLI 命令与退出码
+      - 依赖注入
+      - LLM 适配器
+    provides:
+      - id: app.pipeline
+        kind: data
+        description: Pipeline Port 实现
+      - id: app.cli
+        kind: api
+        description: generate、validate、graph、export 命令
+    consumes:
+      - module: core-domain
+        interface: domain.ports
+        type: compile
+      - module: requirement-engine
+        interface: requirement.analyzer
+        type: compile
+      - module: architecture-engine
+        interface: architecture.designer
+        type: compile
+      - module: module-engine
+        interface: module.decomposer
+        type: compile
+      - module: contract-engine
+        interface: contract.designer
+        type: compile
+      - module: dependency-engine
+        interface: dependency.analyzer
+        type: compile
+      - module: agent-designer
+        interface: agent.designer
+        type: compile
+      - module: validation-engine
+        interface: validation.validator
+        type: compile
+      - module: generator-engine
+        interface: generator.generator
+        type: compile
+    constraints:
+      - 不实现业务算法，只做装配和适配。
+      - 所有错误映射到稳定退出码。
+      - 日志不得包含密钥或完整 prompt。
+      - 阻塞性问题存在时，默认停止生成并请求确认。
+    deliverables:
+      - cmd/harnfac/main.go
+      - Pipeline、CLI 与配置加载
+      - internal/llm 适配器
+      - 端到端测试
+    acceptance:
+      - generate 对样例目标生成 package。
+      - validate 对合法/非法 package 返回正确退出码。
+      - graph 输出数据流和依赖图。
+      - 阻塞性问题触发 approval_required。
+      - 全量 go test ./... 通过。

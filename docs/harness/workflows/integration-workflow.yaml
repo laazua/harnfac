@@ -1,0 +1,65 @@
+schema_version: workflow/v1
+workflow: integration
+project: harnfac
+source_of_order: dependencies/execution-plan.yaml
+merge_policy: dependency_order_only
+
+pre_merge:
+  - 模块 QA 状态 passed
+  - 模块契约版本与实现一致
+  - 模块测试与 race 测试通过
+  - 无未批准的契约变更
+  - 无跨模块 internal import
+  - 无新增未批准依赖
+
+merge_order:
+  - B0 core-domain
+  - B1 requirement-engine, contract-engine
+  - B2 architecture-engine, dependency-engine
+  - B3 module-engine, agent-designer
+  - B4 validation-engine
+  - B5 generator-engine
+  - B6 app
+  - B7 integration
+
+compatibility_checks:
+  - 所有模块仍能通过 core-domain Port 编译
+  - ContractSet 引用在所有模块中可解析
+  - DependencyGraph 无环，批次拓扑合法
+  - DataFlowGraph 的生产者和消费者都存在
+  - 同一 fixture 的跨模块输出一致
+  - 错误码与退出码映射一致
+
+integration_tests:
+  - go build ./...
+  - go vet ./...
+  - go test ./...
+  - go test -race ./...
+  - 三个样例项目端到端生成
+  - golden package 比对
+  - 确定性重复生成
+  - 失败草稿被拒绝生成
+
+conflict_policy:
+  - 以 contracts/ 为准，不以任何一方代码为准
+  - 契约冲突提交 Change Request 并做影响分析
+  - 禁止为了让测试通过而放宽契约
+  - 禁止静默修改公共数据结构
+
+rollback:
+  triggers:
+    - 集成后出现 critical 回归
+    - 契约不兼容
+    - 生成产物不可验证
+  action:
+    - 回退到上一个通过质量门的提交
+    - 记录失败证据和影响范围
+    - 重新打开相关任务
+    - 更新 HANDOFF
+
+final_acceptance:
+  - acceptance-tests 全部通过
+  - 质量分 >= 85
+  - 无 critical/high
+  - state 与 DECISIONS 已更新
+  - Human Approver 批准发布

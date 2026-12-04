@@ -1,0 +1,440 @@
+schema_version: schema/v1
+name: harnfac-global-contract
+scope: all_modules
+governance:
+  change_policy: approval_required
+  status_flow: [draft, under_review, approved, frozen, deprecated]
+  rules:
+    - Frozen 契约在当前批次内不得修改。
+    - 修改已批准契约必须先提交 Change Request 并完成影响分析。
+    - 契约版本使用语义化版本；破坏性变更提升 major。
+    - 未批准的契约不得被模块代码引用。
+
+conventions:
+  ids:
+    pattern: '^[a-z][a-z0-9-]{1,63}$'
+    note: 模块、能力、问题、契约均使用该格式
+  timestamps:
+    format: RFC3339 UTC
+    example: "2026-12-04T10:00:00Z"
+  versions:
+    format: SemVer
+    initial: "1.0.0"
+  encoding:
+    files: UTF-8
+    line_endings: LF
+    yaml: 2 空格缩进，不使用 tab
+  naming:
+    go_packages: lower_snake
+    go_types: PascalCase
+    json_fields: lower_snake
+  determinism:
+    rule: 相同输入、相同 fixture/seed 下，产物必须字节级一致
+    ordering: 所有列表输出前按稳定键排序
+
+enums:
+  confidence: [confirmed, inferred, assumed, unknown]
+  project_type: [web, backend, fullstack, mobile, desktop, cli, library, unknown]
+  module_status: [draft, under_review, approved, frozen, deprecated]
+  task_status: [pending, ready, developing, testing, blocked, accepted]
+  severity: [critical, high, medium, low]
+  dependency_type: [compile, contract, runtime]
+  delivery: [sync, async]
+
+entities:
+  GoalInput:
+    fields:
+      goal: {type: string, required: true, min_length: 1, max_length: 20000}
+      constraints: {type: "[]string", required: false}
+      project_type: {type: project_type, required: false, default: unknown}
+      locale: {type: string, required: false, default: zh-CN}
+
+  Options:
+    fields:
+      out_dir: {type: string, required: true}
+      max_parallel: {type: integer, required: false, default: 3, min: 1, max: 8}
+      seed: {type: string, required: false}
+      dry_run: {type: boolean, required: false, default: false}
+      assume_yes: {type: boolean, required: false, default: false}
+
+  LLMRequest:
+    fields:
+      model: {type: string, required: true}
+      system: {type: string, required: true}
+      prompt: {type: string, required: true}
+      schema: {type: string, required: true}
+      temperature: {type: number, required: false, default: 0}
+      max_tokens: {type: integer, required: true}
+
+  LLMResponse:
+    fields:
+      content: {type: string, required: true}
+      model: {type: string, required: true}
+      input_tokens: {type: integer, required: false}
+      output_tokens: {type: integer, required: false}
+
+  RequirementSpec:
+    fields:
+      project: {type: ProjectProfile, required: true}
+      capabilities: {type: "[]Capability", required: true, min_items: 1}
+      non_functional: {type: "[]NonFunctionalRequirement", required: false}
+      rules: {type: "[]BusinessRule", required: false}
+      assumptions: {type: "[]Assumption", required: false}
+      questions: {type: "[]Question", required: false}
+
+  ProjectProfile:
+    fields:
+      name: {type: string, required: true}
+      type: {type: project_type, required: true}
+      summary: {type: string, required: true}
+
+  Capability:
+    fields:
+      id: {type: id, required: true}
+      name: {type: string, required: true}
+      description: {type: string, required: true}
+      confidence: {type: confidence, required: true}
+      source: {type: string, required: true}
+
+  NonFunctionalRequirement:
+    fields:
+      id: {type: id, required: true}
+      category: {type: string, required: true}
+      requirement: {type: string, required: true}
+      confidence: {type: confidence, required: true}
+
+  BusinessRule:
+    fields:
+      id: {type: id, required: true}
+      statement: {type: string, required: true}
+      confidence: {type: confidence, required: true}
+
+  Assumption:
+    fields:
+      id: {type: id, required: true}
+      statement: {type: string, required: true}
+      impact: {type: severity, required: true}
+
+  Question:
+    fields:
+      id: {type: id, required: true}
+      text: {type: string, required: true}
+      blocking: {type: boolean, required: true}
+      impact: {type: severity, required: true}
+
+  ArchitectureSpec:
+    fields:
+      style: {type: string, required: true}
+      summary: {type: string, required: true}
+      components: {type: "[]Component", required: true, min_items: 1}
+      stack: {type: TechnologyStack, required: true}
+      boundaries: {type: "[]Boundary", required: true, min_items: 1}
+      decisions: {type: "[]ArchitectureDecision", required: false}
+
+  Component:
+    fields:
+      id: {type: id, required: true}
+      name: {type: string, required: true}
+      responsibility: {type: string, required: true}
+
+  TechnologyStack:
+    fields:
+      language: {type: string, required: true}
+      frameworks: {type: "[]string", required: false}
+      datastore: {type: "[]string", required: false}
+      messaging: {type: "[]string", required: false}
+
+  Boundary:
+    fields:
+      module_hint: {type: id, required: true}
+      owns: {type: "[]string", required: true, min_items: 1}
+      rationale: {type: string, required: true}
+
+  ArchitectureDecision:
+    fields:
+      id: {type: id, required: true}
+      decision: {type: string, required: true}
+      rationale: {type: string, required: true}
+
+  ModuleMap:
+    fields:
+      modules: {type: "[]Module", required: true, min_items: 1}
+
+  Module:
+    fields:
+      id: {type: id, required: true}
+      responsibility: {type: string, required: true}
+      scope: {type: "[]string", required: true, min_items: 1}
+      owns: {type: "[]string", required: true, min_items: 1}
+      provides: {type: "[]InterfaceRef", required: true}
+      consumes: {type: "[]DependencyRef", required: false}
+      dependencies: {type: "[]id", required: false}
+      deliverables: {type: "[]string", required: true, min_items: 1}
+      acceptance: {type: "[]string", required: true, min_items: 1}
+
+  InterfaceRef:
+    fields:
+      id: {type: id, required: true}
+      kind: {type: "enum[api, event, data]", required: true}
+      description: {type: string, required: true}
+
+  DependencyRef:
+    fields:
+      module: {type: id, required: true}
+      interface: {type: id, required: true}
+      type: {type: dependency_type, required: true}
+
+  ContractSet:
+    fields:
+      version: {type: string, required: true}
+      global_schema: {type: string, required: true}
+      modules: {type: "[]ModuleContract", required: true, min_items: 1}
+      apis: {type: "[]APIContract", required: false}
+      events: {type: "[]EventContract", required: false}
+      errors: {type: "[]ErrorContract", required: false}
+      security: {type: SecurityContract, required: false}
+
+  ModuleContract:
+    fields:
+      module: {type: id, required: true}
+      version: {type: string, required: true}
+      status: {type: module_status, required: true}
+      provides: {type: "[]InterfaceRef", required: true}
+      consumes: {type: "[]DependencyRef", required: false}
+      owns: {type: "[]string", required: true, min_items: 1}
+      emits: {type: "[]id", required: false}
+      accepts: {type: "[]id", required: false}
+      constraints: {type: "[]string", required: true, min_items: 1}
+      acceptance: {type: "[]string", required: true, min_items: 1}
+
+  APIContract:
+    fields:
+      id: {type: id, required: true}
+      module: {type: id, required: true}
+      method: {type: "enum[GET, POST, PUT, PATCH, DELETE]", required: true}
+      path: {type: string, required: true}
+      request_schema: {type: string, required: false}
+      response_schema: {type: string, required: true}
+      errors: {type: "[]string", required: false}
+
+  EventContract:
+    fields:
+      id: {type: id, required: true}
+      producer: {type: id, required: true}
+      consumers: {type: "[]id", required: true}
+      version: {type: string, required: true}
+      schema: {type: string, required: true}
+      delivery: {type: delivery, required: true}
+      idempotent: {type: boolean, required: true}
+
+  ErrorContract:
+    fields:
+      code: {type: string, required: true, pattern: '^[A-Z][A-Z0-9_]{2,63}$'}
+      http_status: {type: integer, required: true}
+      retryable: {type: boolean, required: true}
+      description: {type: string, required: true}
+
+  SecurityContract:
+    fields:
+      authentication: {type: string, required: true}
+      authorization: {type: string, required: true}
+      secrets: {type: "[]string", required: true}
+      sensitive_data: {type: "[]string", required: false}
+
+  DependencyGraph:
+    fields:
+      nodes: {type: "[]DependencyNode", required: true}
+      edges: {type: "[]DependencyEdge", required: true}
+      batches: {type: "[]ExecutionBatch", required: true}
+
+  DependencyNode:
+    fields:
+      id: {type: id, required: true}
+      level: {type: integer, required: true}
+
+  DependencyEdge:
+    fields:
+      module: {type: id, required: true}
+      depends_on: {type: id, required: true}
+      type: {type: dependency_type, required: true}
+      reason: {type: string, required: true}
+
+  ExecutionBatch:
+    fields:
+      id: {type: string, required: true, pattern: '^B[0-9]+$'}
+      modules: {type: "[]id", required: true, min_items: 1}
+      entry: {type: "[]string", required: true}
+      exit: {type: "[]string", required: true}
+      fixtures: {type: "[]string", required: false}
+
+  ExecutionPlan:
+    fields:
+      batches: {type: "[]ExecutionBatch", required: true, min_items: 1}
+
+  DataFlowGraph:
+    fields:
+      flows: {type: "[]DataFlow", required: true}
+
+  DataFlow:
+    fields:
+      id: {type: string, required: true}
+      from_module: {type: id, required: true}
+      to_module: {type: id, required: true}
+      artifact: {type: string, required: true}
+      protocol: {type: string, required: true}
+      delivery: {type: delivery, required: true}
+      schema: {type: string, required: true}
+      reliability: {type: string, required: false}
+
+  AgentPlan:
+    fields:
+      teams: {type: "[]AgentTeam", required: true, min_items: 1}
+      profiles: {type: "[]string", required: true, min_items: 1}
+      permissions: {type: string, required: true}
+
+  AgentTeam:
+    fields:
+      id: {type: id, required: true}
+      modules: {type: "[]id", required: true, min_items: 1}
+      roles: {type: "[]string", required: true, min_items: 2}
+      budget: {type: ResourceBudget, required: true}
+
+  ResourceBudget:
+    fields:
+      max_context_tokens: {type: integer, required: true}
+      max_fix_rounds: {type: integer, required: true}
+      max_wall_clock_minutes: {type: integer, required: true}
+
+  HarnessDraft:
+    fields:
+      project: {type: ProjectProfile, required: true}
+      requirement: {type: RequirementSpec, required: true}
+      architecture: {type: ArchitectureSpec, required: true}
+      modules: {type: ModuleMap, required: true}
+      contracts: {type: ContractSet, required: true}
+      dependency_graph: {type: DependencyGraph, required: true}
+      execution_plan: {type: ExecutionPlan, required: true}
+      data_flow_graph: {type: DataFlowGraph, required: true}
+      agent_plan: {type: AgentPlan, required: true}
+
+  Finding:
+    fields:
+      id: {type: string, required: true}
+      severity: {type: severity, required: true}
+      criterion: {type: string, required: true}
+      expected: {type: string, required: true}
+      actual: {type: string, required: true}
+      evidence: {type: string, required: true}
+      suggested_fix: {type: string, required: false}
+
+  QualityScore:
+    fields:
+      total: {type: number, required: true, min: 0, max: 100}
+      dimensions:
+        type: map[string, number]
+        required: true
+        keys:
+          - requirement_coverage
+          - module_boundary_quality
+          - contract_completeness
+          - data_flow_consistency
+          - dependency_and_parallelism
+          - agent_capability_matching
+          - testability_and_recoverability
+
+  ValidationReport:
+    fields:
+      passed: {type: boolean, required: true}
+      findings: {type: "[]Finding", required: true}
+      score: {type: QualityScore, required: true}
+      checked_at: {type: timestamp, required: true}
+
+  HarnessPackage:
+    fields:
+      manifest: {type: PackageManifest, required: true}
+      files: {type: "[]Artifact", required: true}
+
+  PackageManifest:
+    fields:
+      schema_version: {type: string, required: true}
+      project_id: {type: id, required: true}
+      generated_at: {type: timestamp, required: true}
+      source_hash: {type: string, required: true}
+      quality_score: {type: number, required: true}
+
+  Artifact:
+    fields:
+      path: {type: string, required: true}
+      media_type: {type: string, required: true}
+      content: {type: string, required: true}
+
+go_ports:
+  LLM:
+    package: internal/domain
+    method: "Complete(ctx context.Context, req LLMRequest) (LLMResponse, error)"
+  RequirementAnalyzer:
+    package: internal/domain
+    method: "Analyze(ctx context.Context, in GoalInput) (RequirementSpec, error)"
+  ArchitectureDesigner:
+    package: internal/domain
+    method: "Design(ctx context.Context, in RequirementSpec) (ArchitectureSpec, error)"
+  ModuleDecomposer:
+    package: internal/domain
+    method: "Decompose(ctx context.Context, in ArchitectureSpec) (ModuleMap, error)"
+  ContractDesigner:
+    package: internal/domain
+    method: "Design(ctx context.Context, in ModuleMap) (ContractSet, error)"
+  DependencyAnalyzer:
+    package: internal/domain
+    method: "Analyze(ctx context.Context, in ContractSet) (DependencyGraph, DataFlowGraph, ExecutionPlan, error)"
+  AgentTeamDesigner:
+    package: internal/domain
+    method: "Design(ctx context.Context, modules ModuleMap, contracts ContractSet) (AgentPlan, error)"
+  HarnessValidator:
+    package: internal/domain
+    method: "Validate(ctx context.Context, draft HarnessDraft) (ValidationReport, error)"
+  HarnessGenerator:
+    package: internal/domain
+    method: "Generate(ctx context.Context, draft HarnessDraft, report ValidationReport, outDir string) (HarnessPackage, error)"
+  Pipeline:
+    package: internal/domain
+    method: "Run(ctx context.Context, in GoalInput, opts Options) (HarnessPackage, ValidationReport, error)"
+
+execution_plan:
+  note: 执行计划同时出现在依赖图和 dependency-engine 的产物中；本 Harness 的调度以 dependencies/execution-plan.yaml 为准。
+
+errors:
+  categories:
+    - code: invalid_input
+      exit_code: 2
+      retryable: false
+    - code: contract_violation
+      exit_code: 3
+      retryable: false
+    - code: validation_failed
+      exit_code: 4
+      retryable: false
+    - code: llm_failure
+      exit_code: 5
+      retryable: true
+    - code: io_failure
+      exit_code: 6
+      retryable: true
+    - code: approval_required
+      exit_code: 7
+      retryable: false
+  rules:
+    - 错误必须携带稳定 code、用户可读 message 和可选 details。
+    - 不得把底层 LLM 原始响应直接暴露给 CLI 用户。
+
+invariants:
+  - 每个 capability 至少映射到一个 module。
+  - 每个 module 至少有一个 provides、一个 owns 和一个 acceptance。
+  - 每份契约引用的 schema、module、event 必须存在。
+  - 同一数据实体只能有一个所有者模块。
+  - 依赖 DAG 不得有环。
+  - 执行批次必须满足依赖的拓扑顺序。
+  - dependency_graph.batches 与 execution_plan.batches 必须一致。
+  - 事件消费者必须存在于模块图中。
+  - 生成产物不得包含绝对路径、密钥或未替换的占位符。
+  - 硬性校验失败时，不允许生成 package。

@@ -1,0 +1,118 @@
+schema_version: harness/v1
+project:
+  id: harnfac
+  name: harnfac
+  goal: >
+    根据用户输入的自然语言项目目标，生成一套标准化、可验证、可被 Agent
+    Orchestrator 加载的 Harness Package，使后续 AI Agent 能按契约并行开发。
+  scope: generate
+  target_projects: general
+  decision_mode: hybrid
+  language: go
+  go_version: "1.27"
+  module_root: internal
+  status: bootstrap
+
+principles:
+  - contract-first
+  - dependency-aware
+  - contract-readiness-over-code-readiness
+  - independent-evaluation
+  - deterministic-validation
+  - file-based-handoff
+
+execution:
+  max_parallel_teams: 3
+  max_fix_rounds: 3
+  max_stall_rounds: 2
+  contract_change_policy: approval_required
+  context_policy: reset_per_batch_with_handoff
+  human_approval_required:
+    - scope_change
+    - contract_freeze_or_change
+    - new_external_dependency
+    - release
+
+modules:
+  - id: core-domain
+    path: internal/domain
+    team: team-core
+    depends_on: []
+    contract: contracts/module-contracts.yaml#core-domain
+
+  - id: requirement-engine
+    path: internal/engine/requirement
+    team: team-analysis
+    depends_on: [core-domain]
+    contract: contracts/module-contracts.yaml#requirement-engine
+
+  - id: architecture-engine
+    path: internal/engine/architecture
+    team: team-analysis
+    depends_on: [core-domain, requirement-engine]
+    contract: contracts/module-contracts.yaml#architecture-engine
+
+  - id: module-engine
+    path: internal/engine/module
+    team: team-analysis
+    depends_on: [core-domain, architecture-engine]
+    contract: contracts/module-contracts.yaml#module-engine
+
+  - id: contract-engine
+    path: internal/engine/contract
+    team: team-contract
+    depends_on: [core-domain]
+    contract: contracts/module-contracts.yaml#contract-engine
+
+  - id: dependency-engine
+    path: internal/engine/dependency
+    team: team-contract
+    depends_on: [core-domain, contract-engine]
+    contract: contracts/module-contracts.yaml#dependency-engine
+
+  - id: agent-designer
+    path: internal/engine/agent
+    team: team-output
+    depends_on: [core-domain, module-engine, contract-engine]
+    contract: contracts/module-contracts.yaml#agent-designer
+
+  - id: validation-engine
+    path: internal/engine/validation
+    team: team-output
+    depends_on: [core-domain, requirement-engine, architecture-engine, module-engine, contract-engine, dependency-engine, agent-designer]
+    contract: contracts/module-contracts.yaml#validation-engine
+
+  - id: generator-engine
+    path: internal/engine/generator
+    team: team-output
+    depends_on: [core-domain, validation-engine]
+    contract: contracts/module-contracts.yaml#generator-engine
+
+  - id: app
+    path: internal/app
+    team: team-integration
+    depends_on: [core-domain, requirement-engine, architecture-engine, module-engine, contract-engine, dependency-engine, agent-designer, validation-engine, generator-engine]
+    contract: contracts/module-contracts.yaml#app
+
+references:
+  architecture: architecture/project-architecture.md
+  technology_stack: architecture/technology-stack.yaml
+  module_map: architecture/module-map.yaml
+  global_schema: contracts/global-schema.yaml
+  module_contracts: contracts/module-contracts.yaml
+  dependency_graph: dependencies/dependency-graph.json
+  data_flow_graph: dependencies/data-flow-graph.json
+  execution_plan: dependencies/execution-plan.yaml
+  agent_profiles: agents/agent-profiles.yaml
+  team_definitions: agents/team-definitions.yaml
+  tool_permissions: agents/tool-permissions.yaml
+  development_workflow: workflows/development-workflow.yaml
+  evaluation_workflow: workflows/evaluation-workflow.yaml
+  integration_workflow: workflows/integration-workflow.yaml
+  quality_gates: validation/quality-gates.yaml
+  acceptance_tests: validation/acceptance-tests.yaml
+
+state:
+  project: state/PROJECT_STATE.md
+  decisions: state/DECISIONS.md
+  handoff: state/HANDOFF.md

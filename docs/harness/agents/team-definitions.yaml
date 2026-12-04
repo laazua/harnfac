@@ -1,0 +1,92 @@
+schema_version: team-definitions/v1
+project: harnfac
+scheduling:
+  max_parallel_teams: 3
+  source: dependencies/execution-plan.yaml
+  rule: 同一模块同一时间只允许一个 Generator 写入
+
+teams:
+  - id: team-core
+    modules: [core-domain]
+    active_batches: [B0]
+    roles:
+      planner: planner
+      generator: generator
+      evaluator: evaluator
+    budget:
+      max_context_tokens: 120000
+      max_fix_rounds: 3
+      max_wall_clock_minutes: 120
+    exit:
+      - core-domain 契约 frozen
+      - 领域测试通过
+      - 其他团队可基于 domain 类型开工
+
+  - id: team-analysis
+    modules: [requirement-engine, architecture-engine, module-engine]
+    active_batches: [B1, B2, B3]
+    roles:
+      planner: planner
+      generator: generator
+      evaluator: evaluator
+    budget:
+      max_context_tokens: 160000
+      max_fix_rounds: 3
+      max_wall_clock_minutes: 240
+    exit:
+      - 三个模块单测通过
+      - 需求覆盖和模块边界测试通过
+
+  - id: team-contract
+    modules: [contract-engine, dependency-engine]
+    active_batches: [B1, B2]
+    roles:
+      planner: planner
+      generator: generator
+      evaluator: evaluator
+    budget:
+      max_context_tokens: 160000
+      max_fix_rounds: 3
+      max_wall_clock_minutes: 240
+    exit:
+      - 契约引用、所有权、唯一性测试通过
+      - DAG 无环、批次合法、数据流闭合
+
+  - id: team-output
+    modules: [agent-designer, validation-engine, generator-engine]
+    active_batches: [B3, B4, B5]
+    roles:
+      planner: planner
+      generator: generator
+      evaluator: evaluator
+    budget:
+      max_context_tokens: 180000
+      max_fix_rounds: 3
+      max_wall_clock_minutes: 300
+    exit:
+      - 团队设计覆盖所有模块
+      - 校验器拒绝全部硬失败用例
+      - 生成器产物稳定且安全
+
+  - id: team-integration
+    modules: [app, integration]
+    active_batches: [B6, B7]
+    roles:
+      planner: planner
+      generator: generator
+      evaluator: evaluator
+      integrator: integrator
+    budget:
+      max_context_tokens: 180000
+      max_fix_rounds: 3
+      max_wall_clock_minutes: 300
+    exit:
+      - CLI 端到端通过
+      - 全量测试与验收通过
+      - 状态与交接文件已更新
+
+rules:
+  - Generator 与 Evaluator 不得是同一个 Agent 会话。
+  - Evaluator 只读代码，只能写 QA 报告。
+  - 一个团队同时修改多个模块时，按模块拆分子任务并分别验收。
+  - 团队超过预算或连续两轮无质量提升，必须暂停并升级。

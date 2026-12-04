@@ -1,0 +1,93 @@
+schema_version: module-map/v1
+project: harnfac
+source_of_truth: contracts/module-contracts.yaml
+
+modules:
+  - id: core-domain
+    path: internal/domain
+    team: team-core
+    responsibility: 领域类型、Port、错误、状态机与通用校验
+    owns: [harnfac 数据模型, Go Port 定义, 错误分类]
+    level: 0
+    batch: B0
+
+  - id: requirement-engine
+    path: internal/engine/requirement
+    team: team-analysis
+    responsibility: 将自然语言目标转为可追踪的需求规格
+    owns: [需求提取策略, 置信度标注, 待确认问题]
+    level: 1
+    batch: B1
+
+  - id: architecture-engine
+    path: internal/engine/architecture
+    team: team-analysis
+    responsibility: 将需求转为架构、技术栈和边界建议
+    owns: [架构风格选择, 技术选型建议, 架构决策记录]
+    level: 2
+    batch: B2
+
+  - id: module-engine
+    path: internal/engine/module
+    team: team-analysis
+    responsibility: 将架构拆成按业务能力划分的模块
+    owns: [模块边界, 模块职责, 数据所有权]
+    level: 3
+    batch: B3
+
+  - id: contract-engine
+    path: internal/engine/contract
+    team: team-contract
+    responsibility: 为模块生成全局 Schema、API、事件、错误和所有权契约
+    owns: [契约生成, 契约引用完整性, 契约版本]
+    level: 2
+    batch: B1
+
+  - id: dependency-engine
+    path: internal/engine/dependency
+    team: team-contract
+    responsibility: 从契约推导数据流图、依赖 DAG 和并行执行计划
+    owns: [DAG 构建, 拓扑分批, 数据流闭合检查]
+    level: 3
+    batch: B2
+
+  - id: agent-designer
+    path: internal/engine/agent
+    team: team-output
+    responsibility: 为模块设计 Agent Team、角色、预算和工具权限建议
+    owns: [团队模板, 角色组合, 资源预算]
+    level: 4
+    batch: B3
+
+  - id: validation-engine
+    path: internal/engine/validation
+    team: team-output
+    responsibility: 确定性校验 Harness 草稿并计算质量分
+    owns: [硬性规则, 质量评分, 问题清单]
+    level: 5
+    batch: B4
+
+  - id: generator-engine
+    path: internal/engine/generator
+    team: team-output
+    responsibility: 将通过校验的草稿序列化为标准 Harness Package
+    owns: [产物布局, 序列化, 原子写入, manifest, pkg/schema]
+    level: 6
+    batch: B5
+
+  - id: app
+    path: internal/app
+    team: team-integration
+    responsibility: 装配流水线、CLI 命令、配置、日志和错误映射
+    owns: [命令入口, Pipeline, 依赖注入, LLM 适配器]
+    level: 7
+    batch: B6
+
+import_rules:
+  allowed:
+    - engine/* -> domain
+    - app -> engine/*, domain
+  forbidden:
+    - engine/* -> engine/*
+    - domain -> 任何业务包
+    - 任意包 -> app

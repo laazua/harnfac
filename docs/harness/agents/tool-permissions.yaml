@@ -1,0 +1,143 @@
+schema_version: tool-permissions/v1
+project: harnfac
+default: deny
+
+roles:
+  planner:
+    filesystem:
+      read: ["docs/**", "internal/**", "testdata/**", "go.mod"]
+      write: ["docs/harness/state/**", "docs/harness/contracts/**", "artifacts/planning/**"]
+    shell:
+      allow: ["ls", "find", "grep", "git status", "git diff", "go list"]
+      deny: ["go test", "go build", "rm", "curl", "ssh"]
+    network: false
+    git:
+      read: true
+      commit: false
+      push: false
+    approval_required:
+      - 修改模块契约
+      - 新增外部依赖
+      - 改变 MVP 范围
+
+  generator:
+    filesystem:
+      read: ["**"]
+      write: ["assigned_module/**", "testdata/**", "artifacts/implementation/**"]
+      deny: [".env", "**/secrets/**", "docs/harness/contracts/**", "docs/harness/harness.yaml"]
+    shell:
+      allow:
+        - "go build ./..."
+        - "go test ./..."
+        - "go vet ./..."
+        - "gofmt -l ."
+        - "go test -race ./..."
+        - "git status"
+        - "git diff"
+        - "git add"
+        - "git commit"
+      deny:
+        - "git push"
+        - "git push --force"
+        - "rm -rf"
+        - "curl"
+        - "ssh"
+        - "docker"
+        - "kubectl"
+    network: false
+    git:
+      read: true
+      commit: true
+      push: false
+    approval_required:
+      - 修改 go.mod 依赖
+      - 修改其他模块
+      - 修改已 frozen 契约
+      - 删除文件
+
+  evaluator:
+    filesystem:
+      read: ["**"]
+      write: ["artifacts/qa/**", "docs/harness/state/QA_REPORT.md"]
+      deny: ["internal/**", "cmd/**", "pkg/**", "docs/harness/contracts/**"]
+    shell:
+      allow:
+        - "go test ./..."
+        - "go test -race ./..."
+        - "go vet ./..."
+        - "go build ./..."
+        - "go run ./cmd/harnfac ..."
+        - "git status"
+        - "git diff"
+        - "git log"
+      deny:
+        - "git commit"
+        - "git push"
+        - "rm"
+        - "curl"
+        - "ssh"
+    network: false
+    git:
+      read: true
+      commit: false
+      push: false
+    approval_required:
+      - 需要真实网络或外部服务才能验证
+      - 需要修改代码才能继续验证
+
+  integrator:
+    filesystem:
+      read: ["**"]
+      write: ["internal/**", "cmd/**", "pkg/**", "testdata/**", "docs/harness/state/**", "artifacts/integration/**"]
+      deny: [".env", "**/secrets/**"]
+    shell:
+      allow:
+        - "go build ./..."
+        - "go test ./..."
+        - "go test -race ./..."
+        - "go vet ./..."
+        - "gofmt -w ..."
+        - "git status"
+        - "git diff"
+        - "git add"
+        - "git commit"
+        - "git merge"
+      deny:
+        - "git push"
+        - "git reset --hard"
+        - "rm -rf"
+        - "curl"
+        - "ssh"
+        - "docker"
+        - "kubectl"
+    network: false
+    git:
+      read: true
+      commit: true
+      push: false
+    approval_required:
+      - 发布
+      - 强制推送
+      - 修改生产配置
+      - 删除分支或数据
+
+  human-approver:
+    filesystem:
+      read: ["**"]
+      write: ["docs/harness/state/DECISIONS.md"]
+    shell:
+      allow: ["*"]
+    network: true
+    git:
+      read: true
+      commit: true
+      push: true
+    approval_required: []
+
+hard_denies:
+  - 读取或写入密钥、令牌、私钥
+  - 把密钥写入日志、报告或生成产物
+  - 未经批准推送到远端
+  - 对生产数据库执行写操作
+  - 关闭或绕过质量门
+  - 用模拟结果冒充真实测试结果

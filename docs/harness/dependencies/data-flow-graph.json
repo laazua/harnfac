@@ -1,0 +1,167 @@
+{
+  "schema_version": "data-flow-graph/v1",
+  "project": "harnfac",
+  "note": "数据流描述运行时产物如何流动；开发调度以 dependency-graph.json 为准。",
+  "flows": [
+    {
+      "id": "DF-01",
+      "from_module": "app",
+      "to_module": "requirement-engine",
+      "artifact": "GoalInput",
+      "protocol": "in-process Go call",
+      "delivery": "sync",
+      "schema": "GoalInput",
+      "reliability": "输入校验失败返回 invalid_input"
+    },
+    {
+      "id": "DF-02",
+      "from_module": "requirement-engine",
+      "to_module": "architecture-engine",
+      "artifact": "RequirementSpec",
+      "protocol": "in-process Go call",
+      "delivery": "sync",
+      "schema": "RequirementSpec",
+      "reliability": "blocking question 未解决时由 app 拦截"
+    },
+    {
+      "id": "DF-03",
+      "from_module": "requirement-engine",
+      "to_module": "validation-engine",
+      "artifact": "RequirementSpec",
+      "protocol": "HarnessDraft",
+      "delivery": "sync",
+      "schema": "RequirementSpec",
+      "reliability": "用于需求覆盖校验"
+    },
+    {
+      "id": "DF-04",
+      "from_module": "architecture-engine",
+      "to_module": "module-engine",
+      "artifact": "ArchitectureSpec",
+      "protocol": "in-process Go call",
+      "delivery": "sync",
+      "schema": "ArchitectureSpec",
+      "reliability": "无效架构返回 contract_violation"
+    },
+    {
+      "id": "DF-05",
+      "from_module": "architecture-engine",
+      "to_module": "validation-engine",
+      "artifact": "ArchitectureSpec",
+      "protocol": "HarnessDraft",
+      "delivery": "sync",
+      "schema": "ArchitectureSpec",
+      "reliability": "用于架构与需求一致性校验"
+    },
+    {
+      "id": "DF-06",
+      "from_module": "module-engine",
+      "to_module": "contract-engine",
+      "artifact": "ModuleMap",
+      "protocol": "in-process Go call",
+      "delivery": "sync",
+      "schema": "ModuleMap",
+      "reliability": "无效模块返回 contract_violation"
+    },
+    {
+      "id": "DF-07",
+      "from_module": "module-engine",
+      "to_module": "agent-designer",
+      "artifact": "ModuleMap",
+      "protocol": "in-process Go call",
+      "delivery": "sync",
+      "schema": "ModuleMap",
+      "reliability": "团队必须覆盖所有模块"
+    },
+    {
+      "id": "DF-08",
+      "from_module": "module-engine",
+      "to_module": "validation-engine",
+      "artifact": "ModuleMap",
+      "protocol": "HarnessDraft",
+      "delivery": "sync",
+      "schema": "ModuleMap",
+      "reliability": "用于完整性、所有权和验收校验"
+    },
+    {
+      "id": "DF-09",
+      "from_module": "contract-engine",
+      "to_module": "dependency-engine",
+      "artifact": "ContractSet",
+      "protocol": "in-process Go call",
+      "delivery": "sync",
+      "schema": "ContractSet",
+      "reliability": "引用不完整时拒绝构建 DAG"
+    },
+    {
+      "id": "DF-10",
+      "from_module": "contract-engine",
+      "to_module": "agent-designer",
+      "artifact": "ContractSet",
+      "protocol": "in-process Go call",
+      "delivery": "sync",
+      "schema": "ContractSet",
+      "reliability": "用于按接口复杂度决定角色"
+    },
+    {
+      "id": "DF-11",
+      "from_module": "contract-engine",
+      "to_module": "validation-engine",
+      "artifact": "ContractSet",
+      "protocol": "HarnessDraft",
+      "delivery": "sync",
+      "schema": "ContractSet",
+      "reliability": "用于契约完整性与引用校验"
+    },
+    {
+      "id": "DF-12",
+      "from_module": "dependency-engine",
+      "to_module": "validation-engine",
+      "artifact": "DependencyGraph + DataFlowGraph + ExecutionPlan",
+      "protocol": "HarnessDraft",
+      "delivery": "sync",
+      "schema": "DependencyGraph / DataFlowGraph / ExecutionPlan",
+      "reliability": "环或批次错误必须阻断生成"
+    },
+    {
+      "id": "DF-13",
+      "from_module": "agent-designer",
+      "to_module": "validation-engine",
+      "artifact": "AgentPlan",
+      "protocol": "HarnessDraft",
+      "delivery": "sync",
+      "schema": "AgentPlan",
+      "reliability": "缺少独立 Evaluator 时校验失败"
+    },
+    {
+      "id": "DF-14",
+      "from_module": "validation-engine",
+      "to_module": "generator-engine",
+      "artifact": "ValidationReport",
+      "protocol": "in-process Go call",
+      "delivery": "sync",
+      "schema": "ValidationReport",
+      "reliability": "passed=false 时禁止生成"
+    },
+    {
+      "id": "DF-15",
+      "from_module": "generator-engine",
+      "to_module": "app",
+      "artifact": "HarnessPackage",
+      "protocol": "in-process Go call + filesystem",
+      "delivery": "sync",
+      "schema": "HarnessPackage",
+      "reliability": "原子写入，失败不留下半成品"
+    },
+    {
+      "id": "DF-16",
+      "from_module": "app",
+      "to_module": "ExternalConsumer",
+      "artifact": "Harness Package 目录",
+      "protocol": "filesystem",
+      "delivery": "sync",
+      "schema": "harness.yaml + contracts/ + dependencies/ + agents/ + workflows/ + validation/",
+      "reliability": "manifest 记录 source_hash 与 quality_score"
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+schema_version: acceptance-tests/v1
+project: harnfac
+gate: G3
+runner: evaluator
+environment:
+  - 无真实网络；LLM 使用 fixture
+  - 临时输出目录
+  - 固定 seed 与固定 fixture
+
+tests:
+  - id: AT-01
+    priority: critical
+    title: 三个样例项目生成 Harness
+    given: testdata/projects/ 下有 web、backend、cli 三个目标
+    when: 对每个目标执行 harnfac generate
+    then:
+      - 退出码为 0
+      - 每个输出目录包含 harness.yaml、contracts、dependencies、agents、workflows、validation
+      - manifest 的 project_id 与输入一致
+
+  - id: AT-02
+    priority: critical
+    title: Harness Package 结构完整
+    given: 已生成的 Harness Package
+    when: 执行 harnfac validate <dir>
+    then:
+      - 退出码为 0
+      - harness.yaml 可解析且 schema_version 正确
+      - 所有 references 指向存在的文件
+      - 所有模块在 module-contracts 中有条目
+
+  - id: AT-03
+    priority: critical
+    title: 依赖图无环且批次合法
+    given: 任一合法生成结果
+    when: 校验 dependency-graph
+    then:
+      - 不存在环
+      - 每个模块只出现在一个批次
+      - 批次顺序满足所有依赖
+      - 每个依赖模块都在更早批次或同批次的 fixture 白名单中
+
+  - id: AT-04
+    priority: critical
+    title: 需求覆盖完整
+    given: RequirementSpec 中 N 个 capability
+    when: 校验 HarnessDraft
+    then:
+      - 每个 capability 至少映射到一个模块
+      - 未映射时 passed=false 且 finding 为 critical
+
+  - id: AT-05
+    priority: critical
+    title: 契约完整且引用可解析
+    given: 任一合法生成结果
+    when: 校验 ContractSet
+    then:
+      - 每个 module.provides 都有契约
+      - 所有 schema、module、event 引用存在
+      - API method+path 唯一
+      - 同一数据实体只有一个所有者
+
+  - id: AT-06
+    priority: critical
+    title: 拒绝循环依赖
+    given: testdata/fixtures/draft/cyclic.yaml
+    when: 执行 validate
+    then:
+      - 退出码非 0
+      - finding 指出环路径
+      - 不生成 package
+
+  - id: AT-07
+    priority: critical
+    title: 拒绝未映射需求
+    given: testdata/fixtures/draft/unmapped-capability.yaml
+    when: 执行 validate
+    then:
+      - passed=false
+      - finding 包含 capability id
+      - 不生成 package
+
+  - id: AT-08
+    priority: critical
+    title: 拒绝缺失契约或所有权冲突
+    given: testdata/fixtures/draft/missing-contract.yaml 与 ownership-conflict.yaml
+    when: 执行 validate
+    then:
+      - 两者均失败
+      - finding 指明缺失引用或冲突实体
+      - 不生成 package
+
+  - id: AT-09
+    priority: high
+    title: 生成结果确定
+    given: 同一输入与同一 fixture
+    when: 连续生成两次到不同目录
+    then:
+      - 两目录文件集合一致
+      - 所有文件内容字节级一致
+      - manifest 除输出路径外一致
+
+  - id: AT-10
+    priority: high
+    title: CLI 退出码与错误映射
+    given: 合法包、非法包、缺失参数、需要审批的输入
+    when: 分别执行 validate/generate
+    then:
+      - 合法：0
+      - 输入错误：2
+      - 契约错误：3
+      - 校验失败：4
+      - 需要审批：7
+
+  - id: AT-11
+    priority: high
+    title: 阻塞性问题要求确认
+    given: 目标包含影响架构的未知项
+    when: 执行 generate 且未提供确认
+    then:
+      - 退出码为 7
+      - 输出 blocking questions
+      - 不生成 package
+
+  - id: AT-12
+    priority: critical
+    title: 生成器安全
+    given: 草稿中的 artifact 路径包含 ../ 或绝对路径
+    when: 执行 generate
+    then:
+      - 拒绝写入
+      - 退出码为 3
+      - 目标目录外没有文件变化
+      - 产物和日志不含密钥
+
+  - id: AT-13
+    priority: high
+    title: 质量分与硬失败
+    given: 一个总分高但存在 critical finding 的草稿
+    when: 执行 validate
+    then:
+      - passed=false
+      - 总分不能覆盖 critical
+      - 报告包含所有 finding 与证据
+
+  - id: AT-14
+    priority: medium
+    title: 上下文交接可恢复
+    given: 模拟一次批次结束
+    when: 新 Agent 只读取 HANDOFF 与 PROJECT_STATE
+    then:
+      - 能说出当前批次、已完成任务、阻塞项、下一步
+      - 不需要依赖旧对话
+
+report:
+  required:
+    - test_id
+    - status
+    - evidence
+    - environment
+    - duration
+  status_values: [passed, failed, blocked]

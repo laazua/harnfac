@@ -1,0 +1,152 @@
+schema_version: execution-plan/v1
+project: harnfac
+strategy:
+  mode: contract_ready
+  rule: 上游契约冻结或 fixture 可用即可开始，不等待上游代码完成
+  max_parallel_teams: 3
+  max_fix_rounds: 3
+  context_reset: per_batch
+
+batches:
+  - id: B0
+    name: 领域契约
+    modules: [core-domain]
+    teams: [team-core]
+    parallel: false
+    entry:
+      - 本 Harness 已审核
+      - 全局 Schema 与 Port 草案已批准
+    fixtures: []
+    exit:
+      - domain 类型与 Port 编译通过
+      - 领域不变量测试通过
+      - core-domain 契约标记 frozen
+    gate: G1
+
+  - id: B1
+    name: 需求与契约生成
+    modules: [requirement-engine, contract-engine]
+    teams: [team-analysis, team-contract]
+    parallel: true
+    entry:
+      - B0 通过
+      - ModuleMap fixture 已冻结
+      - 全局 Schema frozen
+    fixtures:
+      - testdata/fixtures/module-map/valid.yaml
+      - testdata/llm/requirement-*.json
+    exit:
+      - 两个模块单测通过
+      - 需求置信度与 blocking question 规则通过
+      - 契约引用、唯一性、所有权冲突测试通过
+    gate: G1
+
+  - id: B2
+    name: 架构与依赖分析
+    modules: [architecture-engine, dependency-engine]
+    teams: [team-analysis, team-contract]
+    parallel: true
+    entry:
+      - B1 通过
+      - ContractSet fixture 已冻结
+    fixtures:
+      - testdata/fixtures/contract-set/valid.yaml
+      - testdata/fixtures/contract-set/cyclic.yaml
+    exit:
+      - 架构覆盖需求测试通过
+      - DAG 环检测、拓扑分批、数据流闭合测试通过
+    gate: G1
+
+  - id: B3
+    name: 模块与 Agent 设计
+    modules: [module-engine, agent-designer]
+    teams: [team-analysis, team-output]
+    parallel: true
+    entry:
+      - B2 通过
+      - ModuleMap fixture 已冻结
+    fixtures:
+      - testdata/fixtures/module-map/valid.yaml
+      - testdata/fixtures/module-map/ownership-conflict.yaml
+    exit:
+      - 模块完整性测试通过
+      - 团队角色、预算、独立评估测试通过
+    gate: G1
+
+  - id: B4
+    name: 独立校验
+    modules: [validation-engine]
+    teams: [team-output]
+    parallel: false
+    entry:
+      - B1-B3 通过
+      - 所有模块契约 approved
+    fixtures:
+      - testdata/fixtures/draft/valid.yaml
+      - testdata/fixtures/draft/cyclic.yaml
+      - testdata/fixtures/draft/unmapped-capability.yaml
+      - testdata/fixtures/draft/missing-contract.yaml
+    exit:
+      - 硬失败用例全部被拒绝
+      - 评分维度与权重正确
+      - 合法草稿 passed=true 且分数 >= 85
+    gate: G1
+
+  - id: B5
+    name: Harness 生成
+    modules: [generator-engine]
+    teams: [team-output]
+    parallel: false
+    entry:
+      - B4 通过
+      - HarnessPackage 目录布局冻结
+    fixtures:
+      - testdata/fixtures/draft/valid.yaml
+      - testdata/golden/harness-package/
+    exit:
+      - 合法草稿生成完整 package
+      - 失败报告不生成
+      - 两次生成字节级一致
+      - 路径穿越被拒绝
+    gate: G1
+
+  - id: B6
+    name: CLI 装配
+    modules: [app]
+    teams: [team-integration]
+    parallel: false
+    entry:
+      - B5 通过
+      - 命令与退出码契约冻结
+    fixtures:
+      - testdata/projects/
+    exit:
+      - generate/validate/graph 端到端通过
+      - 阻塞性问题返回 approval_required
+      - 全量 go test ./... 通过
+    gate: G2
+
+  - id: B7
+    name: 集成与验收
+    modules: [integration]
+    teams: [team-integration]
+    parallel: false
+    entry:
+      - B6 通过
+      - 所有质量门未红
+    fixtures:
+      - 三个样例项目目标
+    exit:
+      - go test -race ./... 通过
+      - 验收用例全部通过
+      - 质量分 >= 85 且无 critical/high
+      - PROJECT_STATE、HANDOFF、DECISIONS 已更新
+    gate: G3
+
+circuit_breaker:
+  no_quality_gain_rounds: 2
+  max_fix_rounds: 3
+  on_trip:
+    - 停止自动修复
+    - 生成阻塞报告
+    - 请求人工决策

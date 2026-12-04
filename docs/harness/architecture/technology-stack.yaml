@@ -1,0 +1,83 @@
+schema_version: stack/v1
+policy:
+  default: 标准库优先，只有标准库明显不足时才引入依赖
+  new_dependency: 必须人工批准，并记录理由、许可证、维护状态和替代方案
+
+language:
+  name: go
+  version: "1.27"
+  modules: true
+
+runtime:
+  form: cli
+  process_model: single_process
+  concurrency: worker_pool
+  default_parallelism: 3
+
+libraries:
+  yaml:
+    package: gopkg.in/yaml.v3
+    reason: 读写 harness.yaml、模块契约和生成产物
+  json:
+    package: encoding/json
+    reason: 标准库，依赖图与机器可读输出
+  cli:
+    package: flag
+    reason: MVP 命令少，标准库足够；子命令复杂度上升后再评估 cobra
+  logging:
+    package: log/slog
+    reason: 标准库结构化日志
+  testing:
+    package: testing
+    reason: 标准库；golden 文件 + table-driven tests
+  http:
+    package: net/http
+    reason: LLM 适配器与未来 HTTP API
+
+llm:
+  port: internal/domain.LLM
+  initial_provider: openai_compatible
+  requirements:
+    - 结构化输出，必须经过 schema 校验
+    - 记录模型、prompt 版本、token 用量和耗时
+    - 超时、重试上限、成本上限可配置
+    - 测试使用 fixture，不依赖真实网络
+  secrets:
+    - 只从环境变量读取
+    - 不写入仓库、日志、生成产物
+
+storage:
+  mvp: filesystem
+  reason: 只做生成，不需要任务数据库
+  future:
+    - PostgreSQL: 项目、契约版本、任务状态持久化
+    - NATS: Agent 事件通信
+    - OpenTelemetry: tracing / metrics
+
+skills:
+  go_coding:
+    path: docs/skills/go-coding/SKILL.md
+    references: docs/skills/go-coding/references/
+    mandatory_for: [generator, evaluator, integrator]
+    note: 实现、审查和测试 Go 代码前必须加载
+
+testing:
+  unit: go test ./...
+  race: go test -race ./...
+  vet: go vet ./...
+  format: gofmt -l .
+  golden: testdata/golden/
+  e2e: testdata/projects/
+
+quality:
+  coverage:
+    overall_min: 70
+    core_domain_min: 80
+    contract_and_validation_min: 85
+  deterministic_output: true
+
+constraints:
+  - 不引入 Web 框架作为 MVP 依赖
+  - 不引入 ORM 作为 MVP 依赖
+  - 不引入消息队列作为 MVP 依赖
+  - 不把 LLM SDK 泄漏到 domain 层

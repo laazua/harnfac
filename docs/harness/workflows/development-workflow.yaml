@@ -1,0 +1,138 @@
+schema_version: workflow/v1
+workflow: development
+project: harnfac
+trigger: execution-plan 中当前批次的模块已就绪
+roles: [planner, generator, evaluator]
+max_fix_rounds: 3
+
+inputs:
+  - docs/harness/state/HANDOFF.md
+  - docs/harness/state/PROJECT_STATE.md
+  - docs/harness/harness.yaml
+  - docs/harness/contracts/global-schema.yaml
+  - docs/harness/contracts/module-contracts.yaml
+  - docs/harness/dependencies/execution-plan.yaml
+  - docs/harness/workflows/evaluation-workflow.yaml
+
+steps:
+  - id: load-context
+    owner: generator
+    action: 读取输入文件，确认模块契约状态为 approved/frozen
+    exit:
+      - 能复述模块输入、输出、依赖和验收标准
+      - 没有未解决的 blocking question
+    on_fail: 停止并请求 Planner 或 Human 处理
+
+  - id: propose-contract
+    owner: generator
+    action: 编写 Sprint Contract
+    output: artifacts/sprints/<task-id>.yaml
+    must_include:
+      - 任务 ID、模块 ID、契约版本
+      - 本次实现范围与非范围
+      - 输入、输出、依赖
+      - 成功条件与异常条件
+      - 验收方式与测试命令
+      - 交付物清单
+      - 风险与回滚方式
+    on_fail: 回到 load-context
+
+  - id: review-contract
+    owner: evaluator
+    action: 审核 Sprint Contract 是否完整、可验证、未超范围
+    output: artifacts/sprints/<task-id>-review.yaml
+    decision: approved | rejected
+    on_reject: 返回 propose-contract，最多 2 次
+    on_exhaust: 升级给 Planner
+
+  - id: implement
+    owner: generator
+    action: 按批准契约实现代码与测试
+    constraints:
+      - 只修改分配模块
+      - 不修改 frozen 契约
+      - 新依赖需人工批准
+      - 发现契约缺口时停止并提交 Change Request
+    output:
+      - 代码
+      - 单元测试
+      - artifacts/implementation/<task-id>.md
+    on_fail: 记录阻塞原因，更新 HANDOFF
+
+  - id: self-check
+    owner: generator
+    action: 运行模块级检查并记录真实命令与结果
+    commands:
+      - gofmt -l .
+      - go vet ./...
+      - go test ./...
+      - go test -race ./...
+    output: artifacts/implementation/<task-id>-selfcheck.txt
+    on_fail: 回到 implement
+
+  - id: independent-evaluate
+    owner: evaluator
+    action: 按 evaluation-workflow.yaml 独立验证
+    output: artifacts/qa/<task-id>-qa.yaml
+    decision: passed | failed
+    on_fail: 进入 fix-loop
+
+  - id: fix-loop
+    owner: generator
+    action: 逐条修复 QA findings，补充回归测试
+    input: artifacts/qa/<task-id>-qa.yaml
+    max_rounds: 3
+    on_no_quality_gain: 2 轮后升级
+    on_exhaust: 标记 blocked，请求 Human 决策
+
+  - id: complete
+    owner: integrator
+    action: 更新任务状态与交接文件
+    updates:
+      - docs/harness/state/PROJECT_STATE.md
+      - docs/harness/state/HANDOFF.md
+      - artifacts/qa/<task-id>-qa.yaml
+    exit:
+      - QA passed
+      - 质量门未红
+      - 契约状态与实现一致
+
+sprint_contract:
+  required_fields:
+    - task_id
+    - module_id
+    - contract_version
+    - scope.in
+    - scope.out
+    - inputs
+    - outputs
+    - dependencies
+    - success_criteria
+    - failure_criteria
+    - verification.commands
+    - verification.evidence
+    - deliverables
+    - risks
+    - rollback
+
+handoff:
+  required_sections:
+    - Overall Goal
+    - Current Status
+    - Completed Work
+    - In Progress
+    - Known Issues
+    - Important Decisions
+    - Next Steps
+    - Constraints
+  rule: 每次批次结束或上下文重置前必须更新
+
+escalation:
+  triggers:
+    - 契约缺口或冲突
+    - 需要跨模块修改
+    - 需要新外部依赖
+    - 连续 2 轮无质量提升
+    - 3 轮修复仍未通过
+    - 安全或数据风险
+  action: 停止自动推进，写阻塞报告，请求 Human 决策

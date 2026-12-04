@@ -1,0 +1,110 @@
+schema_version: workflow/v1
+workflow: evaluation
+project: harnfac
+independent_from: generator
+input:
+  - 实现代码与测试
+  - Sprint Contract
+  - 模块契约
+  - 实现报告与自测输出
+
+principles:
+  - Evaluator 不修改实现代码。
+  - 不把 Generator 的自测结论当作唯一证据。
+  - 主动探索正常路径、边界路径和失败路径。
+  - 每个 finding 必须可复现、有证据、有严重程度。
+  - 总分不能覆盖 critical 失败。
+
+checks:
+  build:
+    - go build ./...
+    - go vet ./...
+    - gofmt -l . 为空
+  unit:
+    - go test ./...
+    - 新增逻辑有对应测试
+    - 失败路径有测试
+  race:
+    - go test -race ./...
+  contract:
+    - 模块输入输出符合 module-contracts.yaml
+    - 无跨模块 internal import
+    - 契约引用完整
+    - 未修改 frozen 契约
+  behavior:
+    - 按 Sprint Contract 的 success_criteria 逐条验证
+    - 按 failure_criteria 验证错误行为
+    - 边界值、空输入、重复输入、非法输入
+  determinism:
+    - 同一 fixture/seed 下输出稳定
+    - 列表排序稳定
+  security:
+    - 无路径穿越
+    - 无密钥泄漏
+    - 生成产物不含绝对路径或未替换占位符
+  coverage:
+    - overall >= 70%
+    - core-domain >= 80%
+    - contract/validation >= 85%
+
+scoring:
+  dimensions:
+    requirement_coverage: 20
+    module_boundary_quality: 15
+    contract_completeness: 20
+    data_flow_consistency: 15
+    dependency_and_parallelism: 10
+    agent_capability_matching: 10
+    testability_and_recoverability: 10
+  pass_threshold: 85
+  rule: 加权总分 >= 85，且无 critical/high，且所有硬性检查通过
+
+hard_fails:
+  - 依赖图存在环
+  - 核心需求未映射到模块
+  - 模块缺少输入输出契约
+  - 核心数据存在多个所有者或无所有者
+  - 模块没有验收标准
+  - 契约引用无法解析
+  - 修改 frozen 契约未走审批
+  - 跨模块 internal import
+  - 生成产物包含密钥或路径穿越
+  - 测试被跳过、伪造或未实际执行
+
+report:
+  path: artifacts/qa/<task-id>-qa.yaml
+  required_fields:
+    - status
+    - contract_version
+    - summary
+    - checks_run
+    - findings
+    - score
+    - next_action
+  finding_fields:
+    - id
+    - severity
+    - criterion
+    - expected
+    - actual
+    - evidence
+    - reproduction
+    - suggested_fix
+  status_values: [passed, failed, blocked]
+
+decision:
+  passed:
+    - status=passed
+    - 无 critical/high
+    - 所有硬性检查通过
+    - 分数 >= 85
+  failed:
+    - 存在任何 hard_fail 或 critical/high
+    - 或分数 < 85
+  blocked:
+    - 缺少必要工具、环境或契约信息
+    - 需要人类决策
+
+feedback_quality:
+  bad: "功能不完善，请继续优化。"
+  good: "登录成功后页面未更新认证状态；复现步骤 1-2-3；预期 X，实际 Y；证据见 artifact Z；修复 session 更新逻辑并回归登录、刷新、退出三个场景。"
