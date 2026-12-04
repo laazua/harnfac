@@ -1,0 +1,116 @@
+# harnfac 使用文档
+
+[English](USAGE.md) | [中文](USAGE.zh-CN.md)
+
+## 概览
+
+`harnfac` 从自然语言项目目标生成可验证的 Harness Package。当前 MVP 为 **generate-only**：生成契约、依赖/数据流图、执行计划、Agent 计划和校验报告；不会调度或运行开发 Agent。
+
+## 环境要求
+
+- Go 1.27+
+- 真实生成：OpenAI-compatible LLM 端点
+- 本地 smoke 测试：内置 fixture 模式（无需真实网络）
+
+## 构建
+
+```bash
+go build -o harnfac ./cmd/harnfac
+```
+
+## 命令
+
+### generate
+
+从目标生成 Harness Package。
+
+```bash
+./harnfac generate --goal <文本或文件> --out <目录> [选项]
+```
+
+选项：
+
+- `--goal`（必需）：目标文本，或目标文件路径。
+- `--out`（必需）：输出目录。
+- `--type`：项目类型提示（`web|backend|fullstack|cli|...`）。
+- `--assume-yes`：自动批准阻塞性问题。
+- `--dry-run`：仅分析/校验，不写入 package。
+- `--llm-fixture`：逗号分隔的 fixture 响应文件（确定性运行）。
+- `--llm-base-url`、`--llm-api-key`、`--llm-model`：OpenAI-compatible LLM 配置。
+
+环境变量：
+
+- `HARNFAC_LLM_FIXTURE`
+- `HARNFAC_LLM_BASE_URL`
+- `HARNFAC_LLM_API_KEY`
+- `HARNFAC_LLM_MODEL`
+
+### validate
+
+校验生成的 package 目录或 draft 文件。
+
+```bash
+./harnfac validate <package-dir|draft-file>
+```
+
+### graph
+
+输出 package 的依赖图和数据流图。
+
+```bash
+./harnfac graph <package-dir>
+```
+
+### export
+
+导出 package manifest。
+
+```bash
+./harnfac export <package-dir> --format json|yaml
+```
+
+## 快速开始（Fixture 模式）
+
+无需真实 LLM。
+
+```bash
+go build -o harnfac ./cmd/harnfac
+
+HARNFAC_LLM_FIXTURE="testdata/llm/pipeline-req.json,testdata/llm/pipeline-arch.json,testdata/llm/pipeline-module.json,testdata/llm/pipeline-contract.json" \
+./harnfac generate --goal testdata/projects/sample-web.md --out /tmp/harness-out
+
+./harnfac validate /tmp/harness-out
+./harnfac graph /tmp/harness-out
+```
+
+## 输出包结构
+
+生成的 package 包含：
+
+- `manifest.json`
+- `harness.yaml`
+- `contracts/`
+- `dependencies/`
+- `agents/`
+- `workflows/`
+- `validation/`
+- `architecture/`
+- `state/`
+- `artifacts/`
+
+## 退出码
+
+- `0`：成功
+- `2`：输入错误
+- `3`：契约错误
+- `4`：校验失败
+- `5`：LLM 失败
+- `6`：I/O 失败
+- `7`：需要审批（存在阻塞性问题且未 `--assume-yes`）
+
+## 限制
+
+- MVP 为 generate-only，不运行 Agent。
+- 真实生成质量依赖所配置的 LLM。
+- `validate` 做 package/draft 检查，不是从任意包格式重建完整 draft 的全量重验。
+- 残留 low/medium findings 见 `docs/harness/state/HANDOFF.md`。

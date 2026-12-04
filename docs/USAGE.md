@@ -1,0 +1,116 @@
+# harnfac Usage
+
+[English](USAGE.md) | [中文](USAGE.zh-CN.md)
+
+## Overview
+
+`harnfac` generates a verifiable Harness Package from a natural-language project goal. The current MVP is **generate-only**: it produces contracts, dependency/data-flow graphs, execution plans, agent plans, and validation reports; it does not schedule or run development agents.
+
+## Requirements
+
+- Go 1.27+
+- For real generation: an OpenAI-compatible LLM endpoint
+- For local smoke testing: built-in fixture mode (no real network)
+
+## Build
+
+```bash
+go build -o harnfac ./cmd/harnfac
+```
+
+## Commands
+
+### generate
+
+Generate a Harness Package from a goal.
+
+```bash
+./harnfac generate --goal <text-or-file> --out <dir> [options]
+```
+
+Options:
+
+- `--goal` (required): goal text, or a path to a goal file.
+- `--out` (required): output directory.
+- `--type`: project type hint (`web|backend|fullstack|cli|...`).
+- `--assume-yes`: approve blocking questions automatically.
+- `--dry-run`: run analysis/validation without writing a package.
+- `--llm-fixture`: comma-separated fixture response files (for deterministic runs).
+- `--llm-base-url`, `--llm-api-key`, `--llm-model`: OpenAI-compatible LLM config.
+
+Environment variables:
+
+- `HARNFAC_LLM_FIXTURE`
+- `HARNFAC_LLM_BASE_URL`
+- `HARNFAC_LLM_API_KEY`
+- `HARNFAC_LLM_MODEL`
+
+### validate
+
+Validate a generated package directory or a draft file.
+
+```bash
+./harnfac validate <package-dir|draft-file>
+```
+
+### graph
+
+Output dependency graph and data-flow graph from a generated package.
+
+```bash
+./harnfac graph <package-dir>
+```
+
+### export
+
+Export package manifest.
+
+```bash
+./harnfac export <package-dir> --format json|yaml
+```
+
+## Quick Start (Fixture Mode)
+
+No real LLM required.
+
+```bash
+go build -o harnfac ./cmd/harnfac
+
+HARNFAC_LLM_FIXTURE="testdata/llm/pipeline-req.json,testdata/llm/pipeline-arch.json,testdata/llm/pipeline-module.json,testdata/llm/pipeline-contract.json" \
+./harnfac generate --goal testdata/projects/sample-web.md --out /tmp/harness-out
+
+./harnfac validate /tmp/harness-out
+./harnfac graph /tmp/harness-out
+```
+
+## Output Package
+
+The generated package includes:
+
+- `manifest.json`
+- `harness.yaml`
+- `contracts/`
+- `dependencies/`
+- `agents/`
+- `workflows/`
+- `validation/`
+- `architecture/`
+- `state/`
+- `artifacts/`
+
+## Exit Codes
+
+- `0`: success
+- `2`: invalid input
+- `3`: contract violation
+- `4`: validation failed
+- `5`: LLM failure
+- `6`: I/O failure
+- `7`: approval required (blocking questions without `--assume-yes`)
+
+## Limitations
+
+- MVP is generate-only; it does not run agents.
+- Real generation quality depends on the configured LLM.
+- `validate` performs package/draft checks; it is not a full draft reconstruction from arbitrary package formats.
+- See `docs/harness/state/HANDOFF.md` for residual low/medium findings.
