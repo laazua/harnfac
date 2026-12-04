@@ -58,9 +58,21 @@ Commands:
   validate   Validate a package directory or draft file
   graph      Output dependency and data-flow graphs from a package
   export     Export package manifest as JSON or YAML
-  help       Show this help
+  help       Show help for a command
 
-Generate options:
+Use "harnfac help <command>" for command details.
+
+Exit codes:
+  0  Success  2  Invalid input  3  Contract violation  4  Validation failed
+  5  LLM failure  6  I/O failure  7  Approval required
+`
+
+const generateHelp = `Usage:
+  harnfac generate --goal <text|file> --out <dir> [options]
+
+Generate a Harness Package from a natural-language goal.
+
+Options:
   --goal <text|file>        Goal text or path to goal file (required)
   --out <dir>               Output directory (required)
   --type <type>             Project type hint: web|backend|fullstack|cli|...
@@ -72,38 +84,52 @@ Generate options:
   --llm-api-key <key>       LLM API key
   --llm-model <model>       LLM model (overrides preset)
 
-Validate:
-  harnfac validate <package-dir|draft-file>
-
-Graph:
-  harnfac graph <package-dir>
-
-Export:
-  harnfac export <package-dir> --format json|yaml
-
 Environment variables:
-  HARNFAC_LLM_FIXTURE       Comma-separated fixture files
-  HARNFAC_LLM_PROVIDER      Provider preset name
-  HARNFAC_LLM_BASE_URL      OpenAI-compatible base URL
-  HARNFAC_LLM_API_KEY       LLM API key
-  HARNFAC_LLM_MODEL         LLM model name
-
-Exit codes:
-  0  Success
-  2  Invalid input / usage error
-  3  Contract violation
-  4  Validation failed
-  5  LLM failure
-  6  I/O failure
-  7  Approval required (blocking questions without --assume-yes)
+  HARNFAC_LLM_FIXTURE, HARNFAC_LLM_PROVIDER, HARNFAC_LLM_BASE_URL,
+  HARNFAC_LLM_API_KEY, HARNFAC_LLM_MODEL
 
 Examples:
   harnfac generate --goal "Build a task board API" --out ./out --llm-provider deepseek --llm-api-key $KEY --llm-model deepseek-chat
   HARNFAC_LLM_FIXTURE=req.json,arch.json,mod.json,con.json harnfac generate --goal goal.md --out ./out
-  harnfac validate ./out
-  harnfac graph ./out
-  harnfac export ./out --format yaml
 `
+
+const validateHelp = `Usage:
+  harnfac validate <package-dir|draft-file>
+
+Validate a generated package directory or a draft file.
+
+Exit code boundary:
+  6 (io_failure)         Manifest missing or unreadable
+  4 (validation_failed)  Manifest readable but package/draft invalid
+  0                      Valid
+`
+
+const graphHelp = `Usage:
+  harnfac graph <package-dir>
+
+Output dependency and data-flow graphs from a generated package as JSON.
+`
+
+const exportHelp = `Usage:
+  harnfac export <package-dir> [--format json|yaml]
+
+Export package manifest. Default format: json.
+`
+
+func commandHelp(cmd string) (string, bool) {
+	switch cmd {
+	case "generate":
+		return generateHelp, true
+	case "validate":
+		return validateHelp, true
+	case "graph":
+		return graphHelp, true
+	case "export":
+		return exportHelp, true
+	default:
+		return "", false
+	}
+}
 
 func RunCLI(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) < 1 {
@@ -120,6 +146,14 @@ func RunCLI(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	case "export":
 		return runExport(ctx, args[1:], stdout, stderr)
 	case "help", "-h", "--help":
+		if len(args) > 1 {
+			if h, ok := commandHelp(args[1]); ok {
+				fmt.Fprint(stdout, h)
+				return 0
+			}
+			fmt.Fprintf(stderr, "unknown help topic: %s\n\n%s", args[1], mainHelp)
+			return 2
+		}
 		fmt.Fprint(stdout, mainHelp)
 		return 0
 	default:
@@ -161,7 +195,7 @@ func reorderArgs(args []string, flagsWithValue map[string]bool) []string {
 }
 func runGenerate(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if hasHelpArg(args) {
-		fmt.Fprint(stdout, mainHelp)
+		fmt.Fprint(stdout, generateHelp)
 		return 0
 	}
 	fs := flag.NewFlagSet("generate", flag.ContinueOnError)
@@ -289,7 +323,7 @@ func buildPipeline(client domain.LLM) *Pipeline {
 
 func runValidate(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if hasHelpArg(args) {
-		fmt.Fprint(stdout, mainHelp)
+		fmt.Fprint(stdout, validateHelp)
 		return 0
 	}
 	fs := flag.NewFlagSet("validate", flag.ContinueOnError)
@@ -468,7 +502,7 @@ func validatePackageDir(dir string) (domain.ValidationReport, error) {
 
 func runGraph(_ context.Context, args []string, stdout, stderr io.Writer) int {
 	if hasHelpArg(args) {
-		fmt.Fprint(stdout, mainHelp)
+		fmt.Fprint(stdout, graphHelp)
 		return 0
 	}
 	fs := flag.NewFlagSet("graph", flag.ContinueOnError)
@@ -515,7 +549,7 @@ func runGraph(_ context.Context, args []string, stdout, stderr io.Writer) int {
 
 func runExport(_ context.Context, args []string, stdout, stderr io.Writer) int {
 	if hasHelpArg(args) {
-		fmt.Fprint(stdout, mainHelp)
+		fmt.Fprint(stdout, exportHelp)
 		return 0
 	}
 	fs := flag.NewFlagSet("export", flag.ContinueOnError)
