@@ -1,0 +1,16 @@
+{
+  "dependency_graph": {
+    "nodes": [
+      {"id": "user-module", "level": 0},
+      {"id": "order-module", "level": 1}
+    ],
+    "edges": [
+      {"module": "order-module", "depends_on": "user-module", "type": "contract", "reason": "consumes user.get"}
+    ]
+  },
+  "data_flow_graph": {
+    "flows": [
+      {"from_module": "user-module", "to_module": "order-module", "artifact": "user.get", "protocol": "interface-call", "delivery": "sync", "schema": "user.get"}
+    ]
+  }
+}

@@ -788,9 +788,6 @@ func (p ExecutionPlan) Validate() error {
 
 // Validate checks the runtime data flow graph.
 func (g DataFlowGraph) Validate() error {
-	if len(g.Flows) == 0 {
-		return contractf("flows must not be empty")
-	}
 	seen := make(map[string]struct{}, len(g.Flows))
 	for i, flow := range g.Flows {
 		field := fmt.Sprintf("flows[%d]", i)

@@ -407,7 +407,6 @@ func TestDataFlowGraphValidate(t *testing.T) {
 		name   string
 		mutate func(*DataFlowGraph)
 	}{
-		{"no flows", func(g *DataFlowGraph) { g.Flows = nil }},
 		{"duplicate id", func(g *DataFlowGraph) { g.Flows = append(g.Flows, g.Flows[0]) }},
 		{"bad source", func(g *DataFlowGraph) { g.Flows[0].FromModule = "Order" }},
 		{"bad target", func(g *DataFlowGraph) { g.Flows[0].ToModule = "User" }},
@@ -419,6 +418,9 @@ func TestDataFlowGraphValidate(t *testing.T) {
 	}
 	if err := validDataFlow().Validate(); err != nil {
 		t.Fatalf("valid data flow rejected: %v", err)
+	}
+	if err := (DataFlowGraph{}).Validate(); err != nil {
+		t.Fatalf("empty data flow graph should be valid: %v", err)
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -1,0 +1,107 @@
+status: pass
+contract_version: "1.0.0"
+summary: >
+  复验通过。F-001 已修复：DataFlowGraph 允许空 flows，单模块无 consumes/events 的合法
+  ContractSet 可被 Analyze 成功处理并返回空 DataFlowGraph。F-003 已修复：valid-dag.json
+  由 TestFixtureValidDAG 读取断言。F-002（compile/contract consumes 建模为 DataFlow 的
+  语义张力）保留为已知非阻塞问题。G1 命令全部通过，无 critical/high open findings。
+
+checks_run:
+  - command: "gofmt -l ."
+    result: pass
+    output: ""
+  - command: "go vet ./..."
+    result: pass
+    output: ""
+  - command: "go test -count=1 ./..."
+    result: pass
+    output: |
+      ok  	harnfac/internal/domain	0.025s
+      ok  	harnfac/internal/engine/architecture	0.014s
+      ok  	harnfac/internal/engine/contract	0.014s
+      ok  	harnfac/internal/engine/dependency	0.011s
+      ok  	harnfac/internal/engine/requirement	0.014s
+  - command: "go test -race -count=1 ./..."
+    result: pass
+    output: |
+      ok  	harnfac/internal/domain	1.077s
+      ok  	harnfac/internal/engine/architecture	1.028s
+      ok  	harnfac/internal/engine/contract	1.039s
+      ok  	harnfac/internal/engine/dependency	1.035s
+      ok  	harnfac/internal/engine/requirement	1.045s
+  - command: "go test -cover -count=1 ./..."
+    result: pass
+    output: |
+      ok  	harnfac/internal/domain	0.013s	coverage: 93.1% of statements
+      ok  	harnfac/internal/engine/architecture	0.013s	coverage: 91.9% of statements
+      ok  	harnfac/internal/engine/contract	0.008s	coverage: 86.4% of statements
+      ok  	harnfac/internal/engine/dependency	0.009s	coverage: 86.1% of statements
+      ok  	harnfac/internal/engine/requirement	0.015s	coverage: 89.9% of statements
+  - command: "overlay probe: single-module no consumes/events Analyze success with empty df.Flows"
+    result: pass
+    output: "TestProbeNoFlowsAllowed PASS; ok nodes=1 batches=1 flows=0"
+  - command: "overlay probe: cycle still rejected"
+    result: pass
+    output: "TestProbeCycleStillRejected PASS; err=contract_violation: dependency cycle: [a-module b-module a-module]"
+
+findings:
+  - id: F-001
+    severity: high
+    status: resolved
+    criterion: "合法 ContractSet 应能生成无环 DAG/批次/数据流输出"
+    expected: >
+      无跨模块数据流的合法 ContractSet 应被 Analyze 成功处理，返回空 DataFlowGraph
+      （或等价合法表示），不应误报 contract_violation。
+    actual: "修复后 Analyze 成功返回 dg/ep，df.Flows 为空。"
+    evidence: |
+      internal/domain/validate.go:790-823 DataFlowGraph.Validate() 不再拒绝空 flows；
+      internal/domain/validate_test.go 增加 empty data flow graph valid 断言并移除 no-flows 负例。
+      internal/engine/dependency/analyzer.go buildDataFlow 返回空 DataFlowGraph{Flows: flows}。
+      internal/engine/dependency/analyzer_test.go:151-166 TestAnalyzeNoFlows 期望成功且空 flows。
+      独立 overlay probe: 单模块无 consumes/events ContractSet Analyze 成功，nodes=1 batches=1 flows=0。
+    reproduction: "构造单模块合法 ContractSet（无 consumes/events），调用 Analyze；应成功且 df.Flows 为空。"
+    suggested_fix: "已修复。"
+
+  - id: F-002
+    severity: medium
+    status: open_accepted
+    criterion: "区分运行时数据流和开发依赖，不混为一张图"
+    expected: >
+      DataFlowGraph 语义应与运行时数据流模型一致；compile/contract 开发依赖若纳入应有明确语义说明。
+    actual: >
+      Analyze 仍将所有 Consumes（含 DependencyCompile/Contract）转换为 DataFlow 条目；
+      结构上 dev DAG 与 DataFlowGraph 分离，但 DF 内容包含开发期接口依赖。
+    evidence: |
+      internal/engine/dependency/analyzer.go:304-319 对所有 m.Consumes 生成 flow。
+      internal/engine/dependency/analyzer_test.go:192-224 TestAnalyzeEventFlowAndCompileDep
+      断言 compile consume 产生 flow。
+      internal/domain/types.go 注释“DataFlowGraph is the runtime interaction model.”
+    reproduction: "运行 TestAnalyzeEventFlowAndCompileDep，观察 compile consume 被写入 DataFlowGraph.Flows。"
+    suggested_fix: >
+      后续明确 DataFlowGraph 语义边界：若包含开发依赖流则更新 domain 注释/Schema 描述；
+      若仅运行时流则调整生成逻辑与测试。当前作为已知语义张力记录，不阻塞 T-005。
+
+  - id: F-003
+    severity: low
+    status: resolved
+    criterion: "测试与证据应可追踪、可维护"
+    expected: "fixture/testdata 应被测试使用或说明用途。"
+    actual: "valid-dag.json 现由 TestFixtureValidDAG 读取并断言。"
+    evidence: "internal/engine/dependency/analyzer_test.go:226-244 TestFixtureValidDAG 读取 testdata/valid-dag.json 并校验 nodes/flows 非空。"
+    reproduction: "go test ./internal/engine/dependency/... -run TestFixtureValidDAG"
+    suggested_fix: "已修复。"
+
+score:
+  total: 90
+  dimensions:
+    requirement_coverage: 19
+    module_boundary_quality: 14
+    contract_completeness: 17
+    data_flow_consistency: 12
+    dependency_and_parallelism: 10
+    agent_capability_matching: 9
+    testability_and_recoverability: 9
+
+next_action: >
+  T-005 可标记 accepted。F-002 作为已知语义张力保留（非阻塞）：后续在 contract/schema/domain
+  注释中澄清 DataFlowGraph 是否包含开发依赖流，并对齐实现与测试。

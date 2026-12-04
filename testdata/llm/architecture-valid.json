@@ -1,0 +1,36 @@
+{
+  "style": "modular-monolith",
+  "summary": "A modular web application with clear module boundaries.",
+  "components": [
+    {
+      "id": "task-component",
+      "name": "Task Component",
+      "responsibility": "Handles task-create and task-track capabilities."
+    },
+    {
+      "id": "web-ui",
+      "name": "Web UI",
+      "responsibility": "Provides user interface for task workflows."
+    }
+  ],
+  "stack": {
+    "language": "go",
+    "frameworks": ["net/http"],
+    "datastore": ["postgres"],
+    "messaging": []
+  },
+  "boundaries": [
+    {
+      "module_hint": "task-module",
+      "owns": ["Task"],
+      "rationale": "Owns task-create and task-track data and behavior."
+    }
+  ],
+  "decisions": [
+    {
+      "id": "d1-style",
+      "decision": "Use modular monolith",
+      "rationale": "Small team and clear boundaries; avoids distributed complexity."
+    }
+  ]
+}

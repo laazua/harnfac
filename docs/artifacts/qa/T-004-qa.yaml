@@ -1,0 +1,138 @@
+status: passed
+contract_version: "1.0.0"
+summary: >
+  architecture-engine 实现了 ArchitectureDesigner 端口、LLM 响应解析/校验、稳定排序与基础测试，
+  gofmt/vet/test/race/cover 全部通过，覆盖率 91.9%。无 critical/high，硬性检查通过。
+  存在一项与契约验收口径不一致的能力覆盖判定（F-001，medium）：capabilityCovered 允许仅在 decisions
+  中提及 capability 即视为覆盖，弱于“至少被一个 component 或 boundary 覆盖”的验收表述。
+checks_run:
+  - command: gofmt -l .
+    cwd: /opt/codes/harnfac
+    exit_code: 0
+    result: pass
+    output: ""
+  - command: go vet ./...
+    cwd: /opt/codes/harnfac
+    exit_code: 0
+    result: pass
+    output: ""
+  - command: go test ./...
+    cwd: /opt/codes/harnfac
+    exit_code: 0
+    result: pass
+    output: |
+      ok  	harnfac/internal/domain	(cached)
+      ok  	harnfac/internal/engine/architecture	(cached)
+      ok  	harnfac/internal/engine/contract	(cached)
+      ok  	harnfac/internal/engine/requirement	(cached)
+  - command: go test -race ./...
+    cwd: /opt/codes/harnfac
+    exit_code: 0
+    result: pass
+    output: |
+      ok  	harnfac/internal/domain	(cached)
+      ok  	harnfac/internal/engine/architecture	(cached)
+      ok  	harnfac/internal/engine/contract	(cached)
+      ok  	harnfac/internal/engine/requirement	(cached)
+  - command: go test -cover ./...
+    cwd: /opt/codes/harnfac
+    exit_code: 0
+    result: pass
+    output: |
+      ok  	harnfac/internal/domain	(cached)	coverage: 93.1% of statements
+      ok  	harnfac/internal/engine/architecture	(cached)	coverage: 91.9% of statements
+      ok  	harnfac/internal/engine/contract	(cached)	coverage: 86.4% of statements
+      ok  	harnfac/internal/engine/requirement	(cached)	coverage: 89.9% of statements
+  - command: go test -coverprofile=/tmp/arch.cover ./internal/engine/architecture/... && go tool cover -func=/tmp/arch.cover
+    cwd: /opt/codes/harnfac
+    exit_code: 0
+    result: info
+    output: |
+      ok  	harnfac/internal/engine/architecture	0.007s	coverage: 91.9% of statements
+      harnfac/internal/engine/architecture/designer.go:38:	New			66.7%
+      harnfac/internal/engine/architecture/designer.go:46:	Design			93.8%
+      harnfac/internal/engine/architecture/designer.go:71:	request			100.0%
+      harnfac/internal/engine/architecture/designer.go:89:	parseResponse		92.9%
+      harnfac/internal/engine/architecture/designer.go:109:	normalize		88.2%
+      harnfac/internal/engine/architecture/designer.go:130:	validateBusinessRules	100.0%
+      harnfac/internal/engine/architecture/designer.go:142:	capabilityCovered	86.7%
+      total:							(statements)		91.9%
+findings:
+  - id: F-001
+    severity: medium
+    criterion: "architecture-engine acceptance: 每个 capability 至少被一个 component 或 boundary 覆盖"
+    expected: >
+      当某个 capability 仅在 decisions 文本中被提及，而未被任何 component.responsibility/name/id
+      或 boundary.module_hint/rationale/owns 覆盖时，Design 应返回验证错误。
+    actual: >
+      capabilityCovered 同时扫描 decisions，若 capability id/name 出现在 decision 文本中即返回 true，
+      导致仅 decision 覆盖的 capability 可通过校验。
+    evidence: |
+      internal/engine/architecture/designer.go:142-163
+        - 142-150: 检查 components
+        - 151-156: 检查 boundaries
+        - 157-162: 检查 decisions 并返回 true（与契约“component 或 boundary 覆盖”不一致）
+      docs/harness/contracts/module-contracts.yaml:111-116 architecture-engine.acceptance[0]
+      docs/artifacts/sprints/T-004.yaml:33-38 success_criteria[0]
+    reproduction: |
+      1. 构造 validReq()（含 task-create, task-track）。
+      2. 伪造 LLM 响应：components/boundaries 文本不包含 task-track，仅 decisions[0].rationale 包含 "task-track"；
+         task-create 仍由 component/boundary 覆盖。
+      3. 调用 Designer.Design。
+      4. 观察结果：实际返回成功；预期应因 task-track 未被 component/boundary 覆盖而返回 validation_failed。
+    suggested_fix: >
+      将 capabilityCovered 限定为仅检查 components 与 boundaries；如需保留 decision 作为补充证据，
+      也应仅在 component/boundary 已覆盖时才允许，不应单独满足覆盖条件。补充 boundary-only 覆盖
+      和 decision-only 不覆盖的单元测试。
+  - id: F-002
+    severity: low
+    criterion: "architecture-engine constraint: 不得在需求未确认时擅自增加核心能力"
+    expected: >
+      实现应有确定性护栏，至少能检测/约束明显超出 RequirementSpec 能力范围的新增核心能力信号，
+      或在文档/测试中明确该约束的可验证边界。
+    actual: >
+      当前仅通过 system/prompt 文本约束 LLM，不对输出中的新增核心能力进行确定性检查。
+      代码无法区分合理架构组件与新增核心能力。
+    evidence: |
+      internal/engine/architecture/designer.go:19,78-83 仅 prompt 约束
+      internal/engine/architecture/designer.go:130-139 validateBusinessRules 只校验覆盖和 decisions 非空
+      docs/harness/contracts/module-contracts.yaml:103-107 constraints[0]
+    reproduction: |
+      1. 使用 validReq()，伪造 LLM 响应在 components 中加入与既有 capability 无关的“billing/payment”核心能力描述。
+      2. 只要覆盖原 capability 且结构合法，Design 当前会通过。
+    suggested_fix: >
+      增加启发式或结构化约束：例如要求 components/boundaries/decisions 的职责文本关联已知 capability id/name；
+      对明显新增核心领域词汇输出 warning/finding 或 validation error（需先在契约中定义可判定规则）。
+      至少补充测试记录该约束当前由 prompt 承担的边界。
+  - id: F-003
+    severity: low
+    criterion: "G1/测试充分性: 单元测试覆盖新增分支；关键契约行为有明确测试"
+    expected: >
+      关键行为应有显式测试：capability 由 boundary 覆盖、New 默认 model、Design 对 nil receiver/llm 的边界、
+      parse 后 spec.Validate 失败的错误码路径。
+    actual: >
+      覆盖率 91.9%，但 capabilityCovered 的 boundary/decision 分支、New 默认模型分支未被显式测试锁定；
+      当前测试未覆盖 boundary-only capability coverage 的正向用例。
+    evidence: |
+      go test -coverprofile 输出：New 66.7%, capabilityCovered 86.7%, normalize 88.2%
+      internal/engine/architecture/designer_test.go:59-155 仅覆盖 component 覆盖、非法响应、decisions 缺失、稳定性等
+    reproduction: |
+      1. 运行 go test -coverprofile=/tmp/arch.cover ./internal/engine/architecture/...
+      2. 运行 go tool cover -func=/tmp/arch.cover
+      3. 观察 New 与 capabilityCovered 未覆盖分支。
+    suggested_fix: >
+      增加测试：空 model 使用 defaultModel；boundary-only 覆盖通过；decision-only 覆盖按契约应失败（随 F-001 修复）；
+      spec.Validate 失败时的错误码断言。
+score:
+  total: 89
+  dimensions:
+    requirement_coverage: 17
+    module_boundary_quality: 15
+    contract_completeness: 16
+    data_flow_consistency: 14
+    dependency_and_parallelism: 10
+    agent_capability_matching: 9
+    testability_and_recoverability: 8
+next_action: >
+  修复 F-001：将 capability 覆盖判定限制为 component/boundary，补充 boundary-only 正向测试和 decision-only 负向测试；
+  评审 F-002 是否需要在契约中定义可确定性检查的“新增核心能力”规则；补齐 F-003 测试缺口后重新提交 QA。

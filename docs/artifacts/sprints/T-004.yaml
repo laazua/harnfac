@@ -1,0 +1,59 @@
+task_id: T-004
+module_id: architecture-engine
+contract_version: "1.0.0"
+status: approved
+created_at: "2026-12-04"
+
+scope:
+  in:
+    - internal/engine/architecture ArchitectureDesigner 实现
+    - Prompt 模板与 LLM 响应 fixture
+    - 架构规格校验、稳定排序
+    - 单元测试与 golden 架构规格
+  out:
+    - 详细 API 契约
+    - 真实 LLM provider
+    - CLI 集成
+
+inputs:
+  - docs/harness/contracts/global-schema.yaml
+  - docs/harness/contracts/module-contracts.yaml#architecture-engine
+  - docs/harness/validation/quality-gates.yaml#G1
+
+outputs:
+  - internal/engine/architecture/designer.go
+  - internal/engine/architecture/designer_test.go
+  - internal/engine/architecture/testdata/**
+  - testdata/llm/architecture-*.json
+
+dependencies:
+  - core-domain
+  - requirement-engine (contract)
+
+success_criteria:
+  - 每个 capability 至少被一个 component 或 boundary 覆盖
+  - 输出包含 stack、components、boundaries、decisions
+  - 空需求或无效需求返回错误
+  - 同一 fixture 输出稳定
+
+failure_criteria:
+  - 在未确认需求时擅自增加核心能力
+  - 输出详细 API 契约
+  - 猜测补全非法 LLM 输出
+  - 跨模块 import 或非标准库依赖
+
+verification:
+  commands:
+    - gofmt -l .
+    - go vet ./...
+    - go test ./...
+    - go test -race ./...
+    - go test -cover ./...
+  evidence:
+    - docs/artifacts/implementation/T-004-selfcheck.txt
+    - docs/artifacts/qa/T-004-qa.yaml
+
+deliverables:
+  - ArchitectureDesigner
+  - 架构决策模板与 fixture
+  - 单元测试与 golden 架构规格

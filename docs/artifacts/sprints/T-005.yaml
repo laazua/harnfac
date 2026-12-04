@@ -1,0 +1,57 @@
+task_id: T-005
+module_id: dependency-engine
+contract_version: "1.0.0"
+status: approved
+created_at: "2026-12-04"
+
+scope:
+  in:
+    - internal/engine/dependency DependencyAnalyzer 实现
+    - DAG 环检测、拓扑分批、数据流闭合检查
+    - 单元测试与 fixture
+  out:
+    - 真实 LLM provider
+    - CLI 集成
+
+inputs:
+  - docs/harness/contracts/global-schema.yaml
+  - docs/harness/contracts/module-contracts.yaml#dependency-engine
+  - docs/harness/validation/quality-gates.yaml#G1
+
+outputs:
+  - internal/engine/dependency/analyzer.go
+  - internal/engine/dependency/analyzer_test.go
+  - docs/artifacts/implementation/T-005-selfcheck.txt
+  - docs/artifacts/qa/T-005-qa.yaml
+
+dependencies:
+  - core-domain
+  - contract-engine (contract)
+
+success_criteria:
+  - 样例契约生成无环 DAG
+  - 人为注入环时返回 contract_violation
+  - 每个数据流的生产者和消费者都存在
+  - 批次覆盖所有模块且顺序合法
+  - 同一 fixture 输出稳定
+
+failure_criteria:
+  - 混淆运行时数据流与开发依赖
+  - 有环时输出部分执行计划
+  - 跨模块 import 或非标准库依赖
+
+verification:
+  commands:
+    - gofmt -l .
+    - go vet ./...
+    - go test ./...
+    - go test -race ./...
+    - go test -cover ./...
+  evidence:
+    - docs/artifacts/implementation/T-005-selfcheck.txt
+    - docs/artifacts/qa/T-005-qa.yaml
+
+deliverables:
+  - DependencyAnalyzer
+  - DAG/数据流 fixture
+  - 环检测与分批测试
