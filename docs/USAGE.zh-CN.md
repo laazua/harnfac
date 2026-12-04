@@ -9,7 +9,7 @@
 ## 环境要求
 
 - Go 1.27+
-- 真实生成：OpenAI-compatible LLM 端点
+- 真实生成：OpenAI-compatible LLM 端点（通过 env/flags 配置；不内置默认供应商或 API key）
 - 本地 smoke 测试：内置 fixture 模式（无需真实网络）
 
 ## 构建

@@ -51,15 +51,15 @@
 - 决定：模块边界按业务能力、数据所有权和变更频率划分。
 - 后果：模块更少但更完整；技术分层留在模块内部。
 
-## ADR-008 产品方向暂定
+## ADR-008 产品方向确认
 
-- 状态：provisional
-- 背景：对话最后的产品边界问题尚未得到用户最终确认。
+- 状态：accepted（2026-12-04 Human 确认）
+- 背景：ADR-008 原为 provisional；MVP 已发布并通过 G3 验收。
 - 决定：
-  - 范围：只生成 Harness Package。
+  - 范围：只生成 Harness Package（generate-only），不调度/运行 Agent。
   - 目标项目：通用软件项目。
   - 决策方式：默认自动，重大不确定性请求确认。
-- 后果：B1 前 Human 可修改；修改需要同步 `harness.yaml` 与本文件。
+- 后果：范围变更需更新 `docs/harness/harness.yaml`、本文件并走审批；Agent 执行能力作为后续范围另行立项。
 
 ## ADR-009 批次结束做 Context Reset
 
@@ -100,18 +100,6 @@
 
 - 状态：accepted
 - 日期：2026-12-04
-- 批准人：laazua
-- 背景：B1-B7 完成，G3 验收已执行。
-- 决定：批准 harnfac MVP（generate-only Harness Package）发布。
-- 证据：
-  - `docs/artifacts/qa/G3-acceptance.yaml`（AT-01~AT-14: 14 passed / 0 failed / 0 blocked）
-  - 关键提交：`2067ede`、`eb6abc7`、`aaaa12d`、`095b2b1`、`09d606e`
-- 后果：可进入发布/打标签流程；残留 low/medium findings 按 HANDOFF 清单后续处理。
-
-## ADR-014 MVP 发布批准（G3）
-
-- 状态：accepted
-- 日期：2026-12-04
 - 批准人：Human Approver
 - 背景：B1-B7 完成，G3 验收已执行。
 - 决定：批准 harnfac MVP（generate-only Harness Package）发布。
@@ -119,3 +107,23 @@
   - `docs/artifacts/qa/G3-acceptance.yaml`（AT-01~AT-14: 14 passed / 0 failed / 0 blocked）
   - 关键提交：`2067ede`、`eb6abc7`、`aaaa12d`、`095b2b1`、`09d606e`
 - 后果：可进入发布/打标签流程；残留 low/medium findings 按 HANDOFF 清单后续处理。
+
+## ADR-015 LLM 供应商与接入策略
+
+- 状态：accepted（2026-12-04 Human 确认）
+- 背景：MVP 需要可运行的 LLM 接入，但供应商未锁定。
+- 决定：
+  - 默认支持 `openai_compatible` 协议适配器；具体供应商/端点/模型由部署者通过 `HARNFAC_LLM_BASE_URL`、`HARNFAC_LLM_API_KEY`、`HARNFAC_LLM_MODEL` 或 CLI flags 配置。
+  - 保留 `fixture`/`HARNFAC_LLM_FIXTURE` 模式用于测试与离线复现；CI/验收不得依赖真实外部 LLM。
+  - 仓库不内置默认 API key，不绑定单一商业供应商。
+- 后果：部署灵活；发布/文档需明确环境变量配置。后续如选定默认供应商或模型，新增 ADR 并更新 docs/默认配置。
+
+## ADR-016 Package/Schema 收紧范围（MVP）
+
+- 状态：accepted（2026-12-04 Human 确认）
+- 背景：`pkg/schema` 与 generator 输出为 MVP 派生格式，需明确稳定边界。
+- 决定：
+  - MVP 稳定契约：输出目录包含 `manifest.json`、`harness.yaml`、`contracts/`、`dependencies/`、`agents/`、`workflows/`、`validation/`、`architecture/`、`state/`、`artifacts/`；`manifest.json` 字段按 `domain.PackageManifest`；CLI exit code 按 `docs/USAGE*.md`。
+  - `schema_version` 作为兼容性标识；破坏性格式变更需 bump major/schema version，并提供迁移说明。
+  - 本阶段不强制发布独立 JSON Schema 文件集；后续若收紧，需 CR/ADR 更新 `pkg/schema`、generator、validate、golden package、docs 与 G1/G3 测试。
+- 后果：MVP 格式可用且有明确边界；格式收紧工作进入后续迭代，不阻塞当前发布。

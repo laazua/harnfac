@@ -9,7 +9,7 @@
 ## Requirements
 
 - Go 1.27+
-- For real generation: an OpenAI-compatible LLM endpoint
+- For real generation: an OpenAI-compatible LLM endpoint (configured via env/flags; no default vendor or API key bundled)
 - For local smoke testing: built-in fixture mode (no real network)
 
 ## Build

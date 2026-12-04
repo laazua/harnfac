@@ -42,8 +42,8 @@
 
 - T005-F-002（medium, open_accepted）：DataFlowGraph 仍包含 compile/contract 开发依赖语义，非纯运行时流。
 - T006-F-004（low, open）：module-contracts 未显式记录 `ModuleDecomposer.Decompose` 签名含 `RequirementSpec`（代码/schema 已同步）。
-- pkg/schema 与 generator 输出为 MVP 派生格式，后续可按产品契约进一步收紧。
-- 产品范围 ADR-008 为 provisional；LLM 供应商未最终确定（MVP fixture/openai_compatible）。
+- pkg/schema 与 generator 输出为 MVP 派生格式；收紧范围按 ADR-016（需 CR+版本策略）。
+- LLM 接入按 ADR-015：openai_compatible + fixture，部署者通过 env/flags 配置。
 
 ## Important Decisions
 
@@ -55,8 +55,8 @@
 
 ## Next Steps
 
-1. 按需打发布 tag（如 `v0.1.0-mvp`）。
-2. 按残留项清单处理 low/medium findings。
+1. 处理残留 low/medium findings（T005-F-002 需语义决策；T006-F-004 需 CR/文档维护）。
+2. 如需收紧 package/schema，按 ADR-016 立项并走 CR+G1/G3。
 
 ## B7 Evidence
 

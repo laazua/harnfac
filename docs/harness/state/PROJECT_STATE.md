@@ -53,14 +53,12 @@ last_updated: "2026-12-04"
 
 ## Non-blocking Decisions Pending
 
-- LLM 供应商与模型：MVP 先用 `openai_compatible` 适配器 + fixture 测试。
-- 产品范围最终确认：当前按 ADR-002/ADR-008 执行（provisional）。
-- pkg/schema 与 package 输出格式：MVP 派生格式，可后续收紧为正式 JSON Schema。
+- 无。ADR-008/015/016 已由 Human 确认（2026-12-04）。
 
 ## Next Action
 
-1. 按需打发布 tag（如 `v0.1.0-mvp`）。
-2. 按 HANDOFF 残留项清单处理 low/medium findings。
+1. 按 HANDOFF 残留项清单处理 low/medium findings（T005-F-002 open_accepted、T006-F-004 需 CR/文档维护）。
+2. 如需收紧 package/schema，按 ADR-016 立项并走 CR+G1/G3。
 
 ## Update Rule
 
