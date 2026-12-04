@@ -6,10 +6,10 @@
 
 ## Current Status
 
-- 阶段：P1 B5 accepted，B6 ready
-- 状态：T-009 accepted，B5 完成
-- 当前批次：B5（完成）/ B6（待启动）
-- 当前任务：T-010 app
+- 阶段：P1 B6 in progress
+- 状态：T-010 实现与 G1 通过，等待独立 QA
+- 当前批次：B6
+- 当前任务：T-010 app（testing）
 - 质量分：94（T-009 最新）
 
 ## Completed Work
@@ -34,7 +34,7 @@
 
 ## In Progress
 
-- 无。B5 完成，B6 待启动。
+- T-010 app 等待独立 QA（`docs/artifacts/qa/T-010-qa.yaml`）。
 
 ## Known Issues
 
@@ -56,8 +56,9 @@
 
 ## Next Steps
 
-1. 启动 B6：T-010 app，按 Sprint Contract → 实现 → G1/G2 → 独立 QA 执行。
-2. 保持过程产物只写 `docs/artifacts/`，根目录不新增目录。
+1. 对 T-010 运行独立 Evaluator QA，产出 `docs/artifacts/qa/T-010-qa.yaml`。
+2. QA 通过后标记 B6 accepted，推进 B7/发布收尾。
+3. 保持过程产物只写 `docs/artifacts/`，根目录不新增目录。
 
 ## Constraints
 

@@ -1,0 +1,96 @@
+status: passed
+contract_version: "1.0.0"
+summary: "T-010 app/CLI 复验通过。上次 F-001/F-002 已修复并有回归测试；F-003 关键缺失测试已补齐，覆盖率仍有观察项但未违反 G1 明确硬门槛；F-004 低严重度边界行为保持不变。generate/validate/graph/export 与 blocking approval_required smoke 均符合预期，全量 gofmt/vet/test/race/cover 通过。"
+checks_run:
+  - name: gofmt -l .
+    command: "gofmt -l ."
+    result: pass
+    evidence: "无输出"
+  - name: go vet ./...
+    command: "go vet ./..."
+    result: pass
+    evidence: "无输出"
+  - name: go test ./...
+    command: "go test -count=1 ./..."
+    result: pass
+    evidence: "cmd/harnfac [no test files]; internal/app ok; 其余模块 ok；全量通过"
+  - name: go test -race -count=1 ./...
+    command: "go test -race -count=1 ./..."
+    result: pass
+    evidence: "全量通过；internal/app 1.203s，internal/llm 1.031s，其余模块均 ok"
+  - name: go test -cover -count=1 ./...
+    command: "go test -cover -count=1 ./..."
+    result: pass_with_observation
+    evidence: "total 86.3%；internal/app 67.2%；internal/llm 69.6%；cmd/harnfac 0.0% [no test files]；overall >=70 满足 G1，app/llm 略低于 70% 为观察项"
+  - name: e2e smoke generate
+    command: "harnfac generate --goal \"Build a web application with order creation API and user query API, using Go and PostgreSQL\" --out <tmp>/out --llm-fixture <req,arch,mod,con>"
+    result: pass
+    evidence: "EXIT=0, stdout {\"files\":10,\"out\":\".../out\",\"passed\":true,\"score\":100}"
+  - name: e2e smoke validate legal/illegal
+    command: "harnfac validate <out>; harnfac validate <empty-dir>; harnfac validate <dir-with-empty-manifest>"
+    result: pass
+    evidence: "合法 package EXIT=0 {\"findings\":0,\"passed\":true,\"score\":100}；空目录缺 manifest EXIT=6 io_failure；manifest {} EXIT=4 validation_failed"
+  - name: e2e smoke graph normal
+    command: "harnfac graph <out>"
+    result: pass
+    evidence: "EXIT=0, stdout 包含 dependency_graph 与 data_flow_graph"
+  - name: e2e smoke graph corrupt dependency-graph.json
+    command: "cp -r <out> <out-corrupt>; echo 'not json' > <out-corrupt>/dependency-graph.json; harnfac graph <out-corrupt>"
+    result: pass
+    evidence: "EXIT=4, stderr: invalid dependency-graph.json: invalid character 'o' in literal null (expecting 'u')；stdout 为空，无 null graph success"
+  - name: e2e smoke export yaml
+    command: "harnfac export <out> --format yaml"
+    result: pass
+    evidence: "EXIT=0, stdout 为 YAML（project_id: app, schema_version: harness-package/v1, ...）；支持 flags 在位置参数后"
+  - name: e2e smoke blocking question without --assume-yes
+    command: "harnfac generate --goal vague --out <blk-out> --llm-fixture <req-with-blocking-question>"
+    result: pass
+    evidence: "EXIT=7, stderr: approval_required: 1 blocking questions require confirmation"
+findings:
+  - id: F-001
+    severity: high
+    status: resolved
+    criterion: "app CLI graph 命令应在输入损坏时返回正确错误/退出码，不得返回成功但无效的图输出"
+    expected: "dependency-graph.json/data-flow.json 解析失败时返回非 0 和明确错误；不得 exit 0 返回 null 图。"
+    actual: "已修复。损坏 dependency-graph.json 返回 exit 4，stderr 明确报错，stdout 无成功图输出。"
+    evidence: "internal/app/cli.go:266-290 对 dep/flow ReadFile/Unmarshal 失败返回 exit 6/4 并输出错误；smoke: echo 'not json' > dependency-graph.json 后 graph EXIT=4，stderr 'invalid dependency-graph.json...'，stdout 空。"
+    reproduction: "已验证修复：损坏 dependency-graph.json 后运行 harnfac graph <dir>，观察 exit 4。"
+    suggested_fix: "无（已修复）。"
+  - id: F-002
+    severity: medium
+    status: resolved
+    criterion: "app CLI export 命令应按声明格式导出；CLI flags 应稳定支持声明的参数形式"
+    expected: "`--format yaml` 输出真实 YAML；flags 在位置参数后可被解析。"
+    actual: "已修复。export yaml 输出 YAML；reorderArgs 支持 flags 在位置参数后。"
+    evidence: "internal/app/cli.go:298-339 yaml 分支使用 yaml.v3 Marshal；reorderArgs 在 runExport/runGraph/runValidate/runGenerate 中使用；smoke: `harnfac export <out> --format yaml` EXIT=0，输出含 `project_id: app`；TestCLIExportYAML 通过。"
+    reproduction: "已验证修复：运行 `harnfac export <out> --format yaml` 观察 YAML 输出。"
+    suggested_fix: "无（已修复）。"
+  - id: F-003
+    severity: medium
+    status: resolved_with_observation
+    criterion: "G1 模块门槛与关键 CLI 错误路径测试覆盖"
+    expected: "补齐 F-001/F-002 相关测试；覆盖率满足 G1 明确门槛。"
+    actual: "关键回归测试已补齐（TestCLIGraphCorrupt、TestCLIExportYAML）；overall 86.3% 满足 G1 overall>=70。internal/app 67.2%、internal/llm 69.6% 仍低于 70% 观察线，cmd/harnfac 0.0% 无测试文件，但非 G1 明确硬失败。"
+    evidence: "`go test -cover -count=1 ./...`: internal/app 67.2%, internal/llm 69.6%, total 86.3%；internal/app/cli_test.go 包含 TestCLIGraphCorrupt/TestCLIExportYAML。"
+    reproduction: "运行 `go test -cover -count=1 ./internal/app ./internal/llm ./cmd/harnfac/...`。"
+    suggested_fix: "后续可补充 dry-run/blocking/readGoal 文件/llm 配置错误等分支测试，提高 app/llm 覆盖率；非本次 T-010 阻塞项。"
+  - id: F-004
+    severity: low
+    status: open
+    criterion: "CLI validate 对非法 package 应给出稳定、可诊断的退出码与结构化结果"
+    expected: "缺失/不可读文件与结构/内容非法的退出码边界稳定且清晰。"
+    actual: "行为保持不变：缺少 manifest.json 返回 exit 6 io_failure（stderr+stdout JSON error）；manifest {} 返回 exit 4 validation_failed。行为稳定，但边界语义可在文档中更明确。"
+    evidence: "smoke: validate <empty-dir> EXIT=6, stdout {\"error\":\"io_failure: read manifest...\",\"passed\":false}, stderr io_failure；validate <dir> with manifest {} EXIT=4 validation_failed。"
+    reproduction: "1) 空目录运行 validate -> exit 6；2) manifest 为 {} 运行 validate -> exit 4。"
+    suggested_fix: "在 CLI help/契约说明中明确 io_failure(6) vs validation_failed(4) 边界；可选统一错误输出通道。"
+score:
+  total: 93
+  dimensions:
+    requirement_coverage: 19
+    module_boundary_quality: 14
+    contract_completeness: 18
+    data_flow_consistency: 14
+    dependency_and_parallelism: 10
+    agent_capability_matching: 8
+    testability_and_recoverability: 10
+next_action: "T-010 可标记 accepted。F-004 为低严重度文档/语义边界观察项，不阻塞验收；建议后续在 CLI 文档或契约中澄清 validate 的 io_failure/validation_failed 边界。"

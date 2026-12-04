@@ -1,0 +1,70 @@
+task_id: T-010
+module_id: app
+contract_version: "1.0.0"
+status: approved
+created_at: "2026-12-04"
+
+scope:
+  in:
+    - cmd/harnfac/main.go CLI
+    - internal/app Pipeline 实现
+    - internal/llm OpenAI-compatible 适配器
+    - 端到端测试
+  out:
+    - 真实 LLM 集成测试（使用 fixture）
+    - 完整产品化配置
+
+inputs:
+  - docs/harness/contracts/global-schema.yaml
+  - docs/harness/contracts/module-contracts.yaml#app
+  - docs/harness/validation/quality-gates.yaml
+
+outputs:
+  - cmd/harnfac/main.go
+  - internal/app/pipeline.go
+  - internal/app/pipeline_test.go
+  - internal/llm/client.go
+  - internal/llm/client_test.go
+  - docs/artifacts/implementation/T-010-selfcheck.txt
+  - docs/artifacts/qa/T-010-qa.yaml
+
+dependencies:
+  - core-domain
+  - requirement-engine (contract)
+  - architecture-engine (contract)
+  - module-engine (contract)
+  - contract-engine (contract)
+  - dependency-engine (contract)
+  - agent-designer (contract)
+  - validation-engine (contract)
+  - generator-engine (contract)
+
+success_criteria:
+  - generate 对样例目标生成 package
+  - validate 对合法/非法 package 返回正确退出码
+  - graph 输出数据流和依赖图
+  - 阻塞性问题触发 approval_required
+  - 全量 go test ./... 通过
+
+failure_criteria:
+  - 业务算法泄漏到 app
+  - 错误退出码不稳定
+  - 日志包含密钥或完整 prompt
+  - 跨模块 import 违规
+
+verification:
+  commands:
+    - gofmt -l .
+    - go vet ./...
+    - go test ./...
+    - go test -race ./...
+    - go test -cover ./...
+  evidence:
+    - docs/artifacts/implementation/T-010-selfcheck.txt
+    - docs/artifacts/qa/T-010-qa.yaml
+
+deliverables:
+  - cmd/harnfac/main.go
+  - Pipeline、CLI 与配置加载
+  - internal/llm 适配器
+  - 端到端测试

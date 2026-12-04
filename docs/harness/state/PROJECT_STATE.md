@@ -6,10 +6,10 @@
 
 ```yaml
 project: harnfac
-phase: P1-b5-accepted
-status: b5_accepted_ready_for_b6
-current_batch: B5
-current_task: T-009
+phase: P1-b6-in_progress
+status: b6_in_progress
+current_batch: B6
+current_task: T-010
 quality_score: 94
 last_updated: "2026-12-04"
 ```
@@ -40,13 +40,13 @@ last_updated: "2026-12-04"
 | T-007 | agent-designer | B3 | accepted | team-output | docs/artifacts/qa/T-007-qa.yaml |
 | T-008 | validation-engine | B4 | accepted | team-output | docs/artifacts/qa/T-008-qa.yaml |
 | T-009 | generator-engine | B5 | accepted | team-output | docs/artifacts/qa/T-009-qa.yaml |
-| T-010 | app | B6 | pending | team-integration | - |
+| T-010 | app | B6 | testing | team-integration | docs/artifacts/implementation/T-010-selfcheck.txt |
 | T-011 | integration | B7 | pending | team-integration | - |
 
 ## Current Work
 
 - B1/B2/B3/B4/B5 完成。
-- T-009 generator-engine：accepted（94/100）；QA F-001-F-005 已修复，F-006 low open。
+- T-010 app：实现与 G1 自检通过，等待独立 QA。overall 覆盖率 86.4%。
 
 ## Blockers
 
@@ -61,8 +61,9 @@ last_updated: "2026-12-04"
 
 ## Next Action
 
-1. 启动 B6：T-010 app，按 Sprint Contract → 实现 → G1/G2 → 独立 QA 执行。
-2. 保持 `docs/artifacts/` 作为唯一过程产物目录。
+1. 对 T-010 运行独立 Evaluator QA，产出 `docs/artifacts/qa/T-010-qa.yaml`。
+2. QA 通过后标记 B6 accepted，推进 B7/发布收尾。
+3. 保持 `docs/artifacts/` 作为唯一过程产物目录。
 
 ## Update Rule
 
