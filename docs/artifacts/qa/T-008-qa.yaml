@@ -1,0 +1,97 @@
+status: passed
+contract_version: 1.0.0
+summary: validation-engine 通过独立验收。gofmt/go vet/go test/go test -race/go test -cover
+  全部通过，覆盖率 90.1%。实现无 LLM、无跨模块 import、无非标准库依赖；权重 20/15/20/15/10/10/10，critical/high
+  直接 passed=false，findings 包含 criterion/expected/actual/evidence。发现 3 个 medium/low
+  质量问题，不构成契约硬失败。
+checks_run:
+- name: gofmt -l .
+  command: gofmt -l .
+  result: pass
+  evidence: 全仓库无输出；gofmt -l internal/engine/validation 无输出
+- name: go vet ./internal/engine/validation/... ./internal/domain/...
+  command: go vet ./internal/engine/validation/... ./internal/domain/...
+  result: pass
+  evidence: 无输出，退出码 0
+- name: go test ./internal/engine/validation/... -v
+  command: go test ./internal/engine/validation/... -v
+  result: pass
+  evidence: 21 个测试全部 PASS，ok harnfac/internal/engine/validation 0.007s
+- name: go test -race ./internal/engine/validation/...
+  command: go test -race ./internal/engine/validation/...
+  result: pass
+  evidence: ok harnfac/internal/engine/validation (cached)
+- name: go test -cover ./internal/engine/validation/...
+  command: go test -cover ./internal/engine/validation/...
+  result: pass
+  evidence: 'coverage: 90.1% of statements'
+- name: go test ./...
+  command: go test ./...
+  result: pass
+  evidence: internal/domain、所有 engine 包全部 ok/cached
+- name: import/dependency review
+  command: grep imports in internal/engine/validation/validator.go; cat go.mod
+  result: pass
+  evidence: 仅依赖 context/fmt/sort/time 标准库和 harnfac/internal/domain；go.mod 无第三方依赖
+- name: contract/constraint review
+  command: manual code review against module-contracts.yaml#validation-engine
+  result: pass_with_findings
+  evidence: 见 findings F-001..F-004
+findings:
+- id: F-001
+  severity: medium
+  criterion: 同一输入输出稳定
+  expected: 相同输入多次 Validate 产出字节级一致的 ValidationReport，包括 findings 顺序和 ID
+  actual: findings 先按 severity 再按 ID 排序，但 ID 在排序后才分配；同 severity findings 排序键相同，sort.Slice
+    不稳定，ID 分配依赖排序结果
+  evidence: internal/engine/validation/validator.go:59-69 使用 sort.Slice 且比较仅含 Severity/ID；ID
+    初始为空，排序后赋值 F-001...
+  reproduction: 构造产生多个同 severity finding 的 draft，多次运行 Validate；当前 Go 运行时下 100 次未复现翻转，但代码不保证稳定性（sort.Slice
+    非稳定排序）
+  suggested_fix: 在排序前为 finding 计算确定性键（如 severity+criterion+evidence+actual+expected），或使用
+    sort.SliceStable 并包含完整次级键；ID 可按最终确定性顺序分配
+- id: F-002
+  severity: medium
+  criterion: 问题清单准确性
+  expected: 每个实际问题应有清晰、不重复的 finding，避免重复扣分掩盖真实质量
+  actual: 结构校验与专项校验可对同一问题重复报告：checkStructure 对 domain.Validate 失败报 critical，checkDependencies/checkDataFlow
+    等可能再次报告；checkCoverage 与 checkTestability 都报告模块缺失 acceptance
+  evidence: internal/engine/validation/validator.go:119-131,143-149,209-211,279-288
+  reproduction: 构造 dependency graph 非法 draft，会同时得到 'dependency graph valid'（checkStructure）和
+    'dependency graph'（checkDependencies）类 finding；缺失 module acceptance 会得到 module
+    acceptance 与 testability 重复 finding
+  suggested_fix: 按 criterion+evidence 或规范化问题键去重；或在结构校验已报告某子图无效时跳过依赖该子图的冗余规则
+- id: F-003
+  severity: medium
+  criterion: contract_completeness / provides 覆盖检查
+  expected: validator 应能发现契约不完整的明显硬性问题，如 module provides 未被 contract 覆盖或 contract
+    关键引用缺失
+  actual: checkContracts 仅检查 module 是否有 contract、contract 是否 orphan、owns 是否一致；未检查
+    module.provides 是否在 contract.provides 中完整体现，也未检查 provides 与 API/event/data 契约条目的对应关系
+  evidence: internal/engine/validation/validator.go:153-181；domain ContractSet.Validate
+    仅校验 emits/accepts 引用已知 event，未校验 provides 与 APIs/Events 的覆盖
+  reproduction: 构造 module.provides 包含某 interface ID，但 contracts.modules[].provides
+    或 contracts.apis/events 中缺少对应条目；若 domain.Validate 未拦截，validator 可能给出 passed 或仅轻微扣分
+  suggested_fix: 增加 provides 覆盖规则：每个 module.provides ID 应在对应 module contract.provides
+    中存在；按 kind 检查 API/event/data 是否有对应契约条目，缺失时报 critical/high
+- id: F-004
+  severity: low
+  criterion: 评分维度映射可维护性
+  expected: 未知 finding criterion 不应静默归入某个业务维度，避免评分被意外扭曲
+  actual: dimensionForFinding 对未知 criterion 默认返回 contract_completeness
+  evidence: internal/engine/validation/validator.go:334-336
+  reproduction: 新增 finding criterion 但未更新 dimensionForFinding 映射时，该 finding 扣分会静默计入
+    contract_completeness
+  suggested_fix: 对未知 criterion 返回显式错误、panic 在测试中暴露，或增加单独的 unknown 维度防护；至少添加测试覆盖所有已用
+    criterion 的映射
+score:
+  total: 97
+  dimensions:
+    requirement_coverage: 20
+    module_boundary_quality: 15
+    contract_completeness: 18
+    data_flow_consistency: 15
+    dependency_and_parallelism: 10
+    agent_capability_matching: 10
+    testability_and_recoverability: 9
+next_action: 可接受当前实现用于 T-008 通过；建议在后续修复 F-001 的确定性排序键，并补充 F-003 的 provides-契约覆盖校验与对应测试。

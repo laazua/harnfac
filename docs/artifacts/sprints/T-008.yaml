@@ -1,0 +1,62 @@
+task_id: T-008
+module_id: validation-engine
+contract_version: "1.0.0"
+status: approved
+created_at: "2026-12-04"
+
+scope:
+  in:
+    - internal/engine/validation HarnessValidator 实现
+    - 确定性硬性校验与 7 维评分
+    - 单元测试与 fixture
+  out:
+    - LLM 调用
+    - CLI 集成
+
+inputs:
+  - docs/harness/contracts/global-schema.yaml
+  - docs/harness/contracts/module-contracts.yaml#validation-engine
+  - docs/harness/validation/quality-gates.yaml
+
+outputs:
+  - internal/engine/validation/validator.go
+  - internal/engine/validation/validator_test.go
+  - docs/artifacts/implementation/T-008-selfcheck.txt
+  - docs/artifacts/qa/T-008-qa.yaml
+
+dependencies:
+  - core-domain
+  - requirement-engine (contract)
+  - architecture-engine (contract)
+  - module-engine (contract)
+  - contract-engine (contract)
+  - dependency-engine (contract)
+  - agent-designer (contract)
+
+success_criteria:
+  - 无环、全覆盖、契约完整的样例通过
+  - 注入环、缺契约、缺验收、需求未映射时失败
+  - 分数在 0..100，维度完整
+  - critical finding 存在时 passed 必为 false
+  - 同一输入输出稳定
+
+failure_criteria:
+  - 调用 LLM
+  - 评分覆盖硬性失败
+  - 跨模块 import 或非标准库依赖
+
+verification:
+  commands:
+    - gofmt -l .
+    - go vet ./...
+    - go test ./...
+    - go test -race ./...
+    - go test -cover ./...
+  evidence:
+    - docs/artifacts/implementation/T-008-selfcheck.txt
+    - docs/artifacts/qa/T-008-qa.yaml
+
+deliverables:
+  - HarnessValidator
+  - 规则表、评分器与 fixture
+  - 硬性失败和边界测试
