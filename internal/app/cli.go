@@ -228,9 +228,17 @@ func validateDraftFile(ctx context.Context, path string) (domain.ValidationRepor
 		return domain.ValidationReport{}, domain.WrapError(domain.CodeIOFailure, "read draft", err)
 	}
 	var draft domain.HarnessDraft
-	if err := yaml.Unmarshal(b, &draft); err != nil {
-		if err2 := json.Unmarshal(b, &draft); err2 != nil {
+	if err := json.Unmarshal(b, &draft); err != nil {
+		var raw any
+		if err2 := yaml.Unmarshal(b, &raw); err2 != nil {
 			return domain.ValidationReport{}, domain.WrapError(domain.CodeInvalidInput, "parse draft", err)
+		}
+		jb, err2 := json.Marshal(raw)
+		if err2 != nil {
+			return domain.ValidationReport{}, domain.WrapError(domain.CodeInvalidInput, "parse draft", err2)
+		}
+		if err2 := json.Unmarshal(jb, &draft); err2 != nil {
+			return domain.ValidationReport{}, domain.WrapError(domain.CodeInvalidInput, "parse draft", err2)
 		}
 	}
 	report, err := validation.New().Validate(ctx, draft)

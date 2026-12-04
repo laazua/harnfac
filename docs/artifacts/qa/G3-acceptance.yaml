@@ -1,0 +1,124 @@
+schema_version: acceptance-report/v1
+project: harnfac
+gate: G3
+date: "2026-12-04"
+runner: iceman-free
+environment:
+  - linux, go1.27.1, no real network
+  - LLM fixture mode via HARNFAC_LLM_FIXTURE / --llm-fixture
+  - temp dirs under /tmp
+
+tests:
+  - id: AT-01
+    priority: critical
+    status: passed
+    evidence:
+      - "generate web/backend/cli with fixture chains => exit 0, files=22"
+      - "outputs contain harness.yaml, contracts/, dependencies/, agents/, workflows/, validation/"
+      - "manifest.project_id: app, backend-app, cli-app"
+
+  - id: AT-02
+    priority: critical
+    status: passed
+    evidence:
+      - "harnfac validate on all three outputs => exit 0, passed true, score 100"
+      - "harness.yaml schema_version present; references resolved; modules present in module-contracts"
+
+  - id: AT-03
+    priority: critical
+    status: passed
+    evidence:
+      - "dependency-graph.json: nodes=[user-module,order-module], no duplicate batch assignment, edges=1, acyclic"
+      - "validator/dependency-engine tests cover cycle rejection and batch legality"
+
+  - id: AT-04
+    priority: critical
+    status: passed
+    evidence:
+      - "ModuleMap.ValidateCoverage + validator checkCoverage enforce capability mapping"
+      - "AT-07 unmapped-capability fixture => passed false, finding contains capability user-query"
+
+  - id: AT-05
+    priority: critical
+    status: passed
+    evidence:
+      - "contract-engine/domain validate provides/consumes/refs/ownership uniqueness"
+      - "AT-08 missing-contract and ownership-conflict fixtures fail with explicit findings"
+
+  - id: AT-06
+    priority: critical
+    status: passed
+    evidence:
+      - "validate testdata/fixtures/draft/cyclic.yaml => exit 4, passed false, dependency-graph cycle/order finding"
+      - "validator returns findings; no package generated (validate command only)"
+
+  - id: AT-07
+    priority: critical
+    status: passed
+    evidence:
+      - "validate testdata/fixtures/draft/unmapped-capability.yaml => exit 4, passed false"
+      - "finding: critical requirement coverage / capability \"user-query\" is not mapped to any module scope"
+
+  - id: AT-08
+    priority: critical
+    status: passed
+    evidence:
+      - "missing-contract.yaml => exit 4, finding: module \"user-module\" missing contract"
+      - "ownership-conflict.yaml => exit 4, findings: data \"Order\" multiple owners"
+
+  - id: AT-09
+    priority: high
+    status: passed
+    evidence:
+      - "two generate runs to /tmp/g3/det1,/tmp/g3/det2 with same input+fixtures => diff -ru empty (STABLE)"
+      - "generator byte-identical and golden package tests pass"
+
+  - id: AT-10
+    priority: high
+    status: passed
+    evidence:
+      - "legal validate => exit 0"
+      - "missing args generate => exit 2"
+      - "validation failure draft => exit 4"
+      - "blocking question without --assume-yes => exit 7"
+      - "ExitCode mapping covers contract_violation=>3 (code evidence); artifact path traversal mapped to CodeContractViolation"
+
+  - id: AT-11
+    priority: high
+    status: passed
+    evidence:
+      - "generate with blocking-question fixture, no --assume-yes => exit 7, stderr: approval_required: 1 blocking questions require confirmation"
+      - "no output package created"
+
+  - id: AT-12
+    priority: critical
+    status: passed
+    evidence:
+      - "generator.validateArtifactPath returns CodeContractViolation (exit 3 mapping) for ../ and absolute/backslash paths"
+      - "scanContent rejects placeholders, secrets, absolute paths; writePackage enforces within-outDir"
+      - "generator tests: TestGenerateRejectsPlaceholder/Secret/AbsolutePath/PathTraversal pass"
+    notes:
+      - "CLI generate builds artifacts internally; direct draft-artifact injection scenario is not a first-class CLI input path. Protection is enforced in generator."
+
+  - id: AT-13
+    priority: high
+    status: passed
+    evidence:
+      - "cyclic draft report: passed false, score 90, critical findings present - score does not override critical"
+      - "ValidationReport.Validate rejects passed=true with critical/high findings; validator sets passed false on critical/high"
+
+  - id: AT-14
+    priority: medium
+    status: passed
+    evidence:
+      - "docs/harness/state/PROJECT_STATE.md and HANDOFF.md updated with current batch, completed tasks, blockers, next steps"
+
+summary:
+  passed: 14
+  failed: 0
+  blocked: 0
+  overall: passed
+  residual_risks:
+    - "AT-12 draft-artifact injection via CLI not a direct input path; generator-side protection verified"
+    - "go run returns exit 1 wrapper for non-zero; binary exit codes verified"
+    - "generator emits derived harness layout, not byte-copy of docs/harness templates"

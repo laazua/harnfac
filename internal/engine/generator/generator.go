@@ -341,10 +341,10 @@ func validateArtifactPath(p string) error {
 	}
 	clean := filepath.Clean(p)
 	if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
-		return domain.NewError(domain.CodeInvalidInput, fmt.Sprintf("artifact path %q is not safe", p))
+		return domain.NewError(domain.CodeContractViolation, fmt.Sprintf("artifact path %q is not safe", p))
 	}
 	if strings.Contains(p, "\\") {
-		return domain.NewError(domain.CodeInvalidInput, fmt.Sprintf("artifact path %q contains backslash", p))
+		return domain.NewError(domain.CodeContractViolation, fmt.Sprintf("artifact path %q contains backslash", p))
 	}
 	return nil
 }
