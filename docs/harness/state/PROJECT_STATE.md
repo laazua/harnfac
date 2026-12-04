@@ -7,7 +7,7 @@
 ```yaml
 project: harnfac
 phase: P1-b7-accepted
-status: b7_accepted_mvp_ready_for_review
+status: g3_acceptance_aligned_ready_for_review
 current_batch: B7
 current_task: integration
 quality_score: 93
@@ -45,7 +45,7 @@ last_updated: "2026-12-04"
 
 ## Current Work
 
-- B1-B7 完成。MVP generate-only pipeline、CLI、校验/生成链路已落地并通过 G1/G2 smoke。
+- B1-B7 完成。Generator 输出对齐 harness package 布局（harness.yaml/contracts/dependencies/agents/workflows/validation/...）；AT-01/02 smoke 通过，AT-06/07/08 draft fixtures 就绪并按预期失败。
 
 ## Blockers
 
@@ -60,8 +60,8 @@ last_updated: "2026-12-04"
 
 ## Next Action
 
-1. Human review/approval for MVP release; 如需可按 acceptance-tests.yaml 逐条复核。
-2. 后续可处理 open residuals（T002/T004/T005/T007/T008/T009/T010 low/medium findings）。
+1. Human 按 acceptance-tests.yaml 做 G3 全量复核/签字。
+2. 如需严格 AT-12 CLI 退出码语义，补充 path-traversal draft 场景。
 
 ## Update Rule
 

@@ -1,0 +1,6 @@
+gates:
+    - G0
+    - G1
+    - G2
+    - G3
+schema_version: quality-gates/v1

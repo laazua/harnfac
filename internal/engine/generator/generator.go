@@ -14,9 +14,11 @@ import (
 
 	"harnfac/internal/domain"
 	"harnfac/pkg/schema"
+
+	"gopkg.in/yaml.v3"
 )
 
-var absolutePathRE = regexp.MustCompile(`(?m)(^|[\s"\'(:=])((/(?:home|Users|opt|var|etc|root|srv|mnt|data|tmp|usr|workspace|bin|sbin|lib|lib64|proc|sys|dev|run)/[^\s"\'` + "`" + `]+)|([A-Za-z]:\\[^\s"\'` + "`" + `]+))`)
+var absolutePathRE = regexp.MustCompile(`(?m)(^|[\s"'(:=])((/(?:home|Users|opt|var|etc|root|srv|mnt|data|tmp|usr|workspace|bin|sbin|lib|lib64|proc|sys|dev|run)/[^\s"'` + "`" + `]+)|([A-Za-z]:\\[^\s"'` + "`" + `]+))`)
 var placeholderRE = regexp.MustCompile(`\{\{[^}]+\}\}`)
 var secretRE = regexp.MustCompile(`(?i)(-----BEGIN [A-Z ]*PRIVATE KEY-----|AWS_SECRET_ACCESS_KEY|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,})`)
 
@@ -95,31 +97,209 @@ func buildPackage(draft domain.HarnessDraft, report domain.ValidationReport) (do
 }
 
 func buildFiles(draft domain.HarnessDraft, report domain.ValidationReport) ([]domain.Artifact, error) {
-	type named struct {
-		path string
-		v    any
+	files := make([]domain.Artifact, 0, 32)
+	add := func(path, media, content string) {
+		files = append(files, domain.Artifact{Path: path, MediaType: media, Content: content})
 	}
-	items := []named{
-		{path: "project.json", v: draft.Project},
-		{path: "requirement.json", v: draft.Requirement},
-		{path: "architecture.json", v: draft.Architecture},
-		{path: "modules.json", v: draft.Modules},
-		{path: "contracts.json", v: draft.Contracts},
-		{path: "dependency-graph.json", v: draft.DependencyGraph},
-		{path: "execution-plan.json", v: draft.ExecutionPlan},
-		{path: "data-flow.json", v: draft.DataFlowGraph},
-		{path: "agent-plan.json", v: draft.AgentPlan},
-		{path: "validation-report.json", v: report},
-	}
-	files := make([]domain.Artifact, 0, len(items)+1)
-	for _, it := range items {
-		b, err := json.MarshalIndent(it.v, "", "  ")
+	addJSON := func(path string, v any) error {
+		b, err := json.MarshalIndent(v, "", "  ")
 		if err != nil {
-			return nil, domain.WrapError(domain.CodeValidationFailed, "marshal "+it.path, err)
+			return domain.WrapError(domain.CodeValidationFailed, "marshal "+path, err)
 		}
-		files = append(files, domain.Artifact{Path: it.path, MediaType: "application/json", Content: string(b) + "\n"})
+		add(path, "application/json", string(b)+"\n")
+		return nil
+	}
+	addYAML := func(path string, v any) error {
+		b, err := yaml.Marshal(v)
+		if err != nil {
+			return domain.WrapError(domain.CodeValidationFailed, "marshal "+path, err)
+		}
+		add(path, "application/yaml", string(b))
+		return nil
+	}
+	addText := func(path, media, content string) {
+		if !strings.HasSuffix(content, "\n") {
+			content += "\n"
+		}
+		add(path, media, content)
+	}
+
+	if err := addYAML("harness.yaml", renderHarness(draft)); err != nil {
+		return nil, err
+	}
+	if err := addYAML("contracts/global-schema.yaml", renderGlobalSchema()); err != nil {
+		return nil, err
+	}
+	if err := addYAML("contracts/module-contracts.yaml", renderModuleContracts(draft)); err != nil {
+		return nil, err
+	}
+	if err := addJSON("dependencies/dependency-graph.json", draft.DependencyGraph); err != nil {
+		return nil, err
+	}
+	if err := addJSON("dependencies/data-flow-graph.json", draft.DataFlowGraph); err != nil {
+		return nil, err
+	}
+	if err := addYAML("dependencies/execution-plan.yaml", renderExecutionPlan(draft)); err != nil {
+		return nil, err
+	}
+	if err := addYAML("agents/agent-profiles.yaml", renderAgentProfiles()); err != nil {
+		return nil, err
+	}
+	if err := addYAML("agents/team-definitions.yaml", renderTeamDefinitions(draft)); err != nil {
+		return nil, err
+	}
+	if err := addYAML("agents/tool-permissions.yaml", renderToolPermissions()); err != nil {
+		return nil, err
+	}
+	if err := addYAML("workflows/development-workflow.yaml", renderDevelopmentWorkflow()); err != nil {
+		return nil, err
+	}
+	if err := addYAML("workflows/evaluation-workflow.yaml", renderEvaluationWorkflow()); err != nil {
+		return nil, err
+	}
+	if err := addYAML("workflows/integration-workflow.yaml", renderIntegrationWorkflow()); err != nil {
+		return nil, err
+	}
+	if err := addYAML("validation/quality-gates.yaml", renderQualityGates()); err != nil {
+		return nil, err
+	}
+	if err := addYAML("validation/acceptance-tests.yaml", renderAcceptanceTests()); err != nil {
+		return nil, err
+	}
+	if err := addYAML("architecture/module-map.yaml", draft.Modules); err != nil {
+		return nil, err
+	}
+	if err := addYAML("architecture/technology-stack.yaml", draft.Architecture.Stack); err != nil {
+		return nil, err
+	}
+	addText("architecture/project-architecture.md", "text/markdown", renderArchitectureMD(draft))
+	addText("state/PROJECT_STATE.md", "text/markdown", "# Project State\n\nstatus: generated\n")
+	addText("state/HANDOFF.md", "text/markdown", "# Handoff\n\nGenerated harness package.\n")
+	addText("state/DECISIONS.md", "text/markdown", "# Decisions\n\n- Generated from draft.\n")
+	if err := addJSON("validation/validation-report.json", report); err != nil {
+		return nil, err
+	}
+	// keep machine-readable draft snapshots for tooling
+	if err := addJSON("artifacts/draft.json", draft); err != nil {
+		return nil, err
 	}
 	return files, nil
+}
+
+func renderHarness(draft domain.HarnessDraft) map[string]any {
+	mods := make([]map[string]any, 0, len(draft.Modules.Modules))
+	for _, m := range draft.Modules.Modules {
+		item := map[string]any{"id": m.ID, "contract": "contracts/module-contracts.yaml#" + m.ID}
+		if len(m.Dependencies) > 0 {
+			item["depends_on"] = m.Dependencies
+		} else {
+			item["depends_on"] = []string{}
+		}
+		mods = append(mods, item)
+	}
+	return map[string]any{
+		"schema_version": "harness/v1",
+		"project": map[string]any{
+			"id":   draft.Project.Name,
+			"name": draft.Project.Name,
+			"type": draft.Project.Type,
+			"goal": draft.Requirement.Project.Summary,
+		},
+		"modules": mods,
+		"references": map[string]any{
+			"global_schema":    "contracts/global-schema.yaml",
+			"module_contracts": "contracts/module-contracts.yaml",
+			"dependency_graph": "dependencies/dependency-graph.json",
+			"data_flow_graph":  "dependencies/data-flow-graph.json",
+			"execution_plan":   "dependencies/execution-plan.yaml",
+			"agent_profiles":   "agents/agent-profiles.yaml",
+			"team_definitions": "agents/team-definitions.yaml",
+			"tool_permissions": "agents/tool-permissions.yaml",
+			"quality_gates":    "validation/quality-gates.yaml",
+			"acceptance_tests": "validation/acceptance-tests.yaml",
+		},
+	}
+}
+
+func renderGlobalSchema() map[string]any {
+	return map[string]any{"schema_version": "schema/v1", "name": "generated-global-schema"}
+}
+
+func renderModuleContracts(draft domain.HarnessDraft) map[string]any {
+	mods := make([]map[string]any, 0, len(draft.Contracts.Modules))
+	for _, c := range draft.Contracts.Modules {
+		provides := make([]map[string]any, 0, len(c.Provides))
+		for _, p := range c.Provides {
+			provides = append(provides, map[string]any{"id": p.ID, "kind": p.Kind, "description": p.Description})
+		}
+		consumes := make([]map[string]any, 0, len(c.Consumes))
+		for _, dep := range c.Consumes {
+			consumes = append(consumes, map[string]any{"module": dep.Module, "interface": dep.Interface, "type": dep.Type})
+		}
+		mods = append(mods, map[string]any{
+			"id":          c.Module,
+			"version":     c.Version,
+			"status":      c.Status,
+			"provides":    provides,
+			"consumes":    consumes,
+			"owns":        c.Owns,
+			"constraints": c.Constraints,
+			"acceptance":  c.Acceptance,
+		})
+	}
+	return map[string]any{"schema_version": "contract-registry/v1", "project": draft.Project.Name, "modules": mods}
+}
+
+func renderExecutionPlan(draft domain.HarnessDraft) map[string]any {
+	batches := make([]map[string]any, 0, len(draft.ExecutionPlan.Batches))
+	for _, b := range draft.ExecutionPlan.Batches {
+		batches = append(batches, map[string]any{"id": b.ID, "modules": b.Modules, "entry": b.Entry, "exit": b.Exit, "fixtures": b.Fixtures})
+	}
+	return map[string]any{"schema_version": "execution-plan/v1", "project": draft.Project.Name, "batches": batches}
+}
+
+func renderAgentProfiles() map[string]any {
+	return map[string]any{"schema_version": "agent-profiles/v1", "profiles": []map[string]any{{"id": "generator", "role": "generator"}, {"id": "evaluator", "role": "evaluator"}}}
+}
+
+func renderTeamDefinitions(draft domain.HarnessDraft) map[string]any {
+	teams := make([]map[string]any, 0, len(draft.AgentPlan.Teams))
+	for _, t := range draft.AgentPlan.Teams {
+		teams = append(teams, map[string]any{"id": t.ID, "modules": t.Modules, "roles": t.Roles, "budget": t.Budget})
+	}
+	return map[string]any{"schema_version": "team-definitions/v1", "teams": teams}
+}
+
+func renderToolPermissions() map[string]any {
+	return map[string]any{"schema_version": "tool-permissions/v1", "permissions": "default"}
+}
+
+func renderDevelopmentWorkflow() map[string]any {
+	return map[string]any{"schema_version": "workflow/v1", "name": "development"}
+}
+
+func renderEvaluationWorkflow() map[string]any {
+	return map[string]any{"schema_version": "workflow/v1", "name": "evaluation"}
+}
+
+func renderIntegrationWorkflow() map[string]any {
+	return map[string]any{"schema_version": "workflow/v1", "name": "integration"}
+}
+
+func renderQualityGates() map[string]any {
+	return map[string]any{"schema_version": "quality-gates/v1", "gates": []string{"G0", "G1", "G2", "G3"}}
+}
+
+func renderAcceptanceTests() map[string]any {
+	return map[string]any{"schema_version": "acceptance-tests/v1", "tests": []any{}}
+}
+
+func renderArchitectureMD(draft domain.HarnessDraft) string {
+	var b strings.Builder
+	b.WriteString("# Project Architecture\n\n")
+	b.WriteString(draft.Architecture.Summary)
+	b.WriteString("\n")
+	return b.String()
 }
 
 func sourceHash(draft domain.HarnessDraft) (string, error) {
@@ -160,11 +340,10 @@ func validateArtifactPath(p string) error {
 		return domain.NewError(domain.CodeInvalidInput, "artifact path is empty")
 	}
 	clean := filepath.Clean(p)
-	if filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") || strings.Contains(clean, `..`+string(filepath.Separator)) || clean == ".." {
+	if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return domain.NewError(domain.CodeInvalidInput, fmt.Sprintf("artifact path %q is not safe", p))
 	}
 	if strings.Contains(p, "\\") {
-		// normalize: reject backslashes to avoid ambiguity
 		return domain.NewError(domain.CodeInvalidInput, fmt.Sprintf("artifact path %q contains backslash", p))
 	}
 	return nil
@@ -209,7 +388,6 @@ func writePackage(outDir string, pkg domain.HarnessPackage) error {
 		}
 	}()
 
-	// write manifest
 	manifestB, err := json.MarshalIndent(pkg.Manifest, "", "  ")
 	if err != nil {
 		return domain.WrapError(domain.CodeValidationFailed, "marshal manifest", err)

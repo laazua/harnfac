@@ -1,0 +1,1 @@
+{"project": {"name": "backend-app", "type": "backend", "summary": "backend service"}, "capabilities": [{"id": "order-create", "name": "Order Create", "description": "d", "confidence": "confirmed", "source": "goal"}, {"id": "user-query", "name": "User Query", "description": "d", "confidence": "confirmed", "source": "goal"}], "assumptions": [], "questions": []}

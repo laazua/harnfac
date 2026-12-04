@@ -1,0 +1,19 @@
+batches:
+    - entry:
+        - e
+      exit:
+        - x
+      fixtures: []
+      id: B0
+      modules:
+        - user-module
+    - entry:
+        - e
+      exit:
+        - x
+      fixtures: []
+      id: B1
+      modules:
+        - order-module
+project: app
+schema_version: execution-plan/v1

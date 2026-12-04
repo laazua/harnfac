@@ -185,28 +185,59 @@ func buildPipeline(client domain.LLM) *Pipeline {
 	)
 }
 
-func runValidate(_ context.Context, args []string, stdout, stderr io.Writer) int {
+func runValidate(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("validate", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	if err := fs.Parse(reorderArgs(args, map[string]bool{})); err != nil {
 		return 2
 	}
 	if fs.NArg() < 1 {
-		fmt.Fprintln(stderr, "validate requires <package-dir>")
+		fmt.Fprintln(stderr, "validate requires <package-dir|draft-file>")
 		return 2
 	}
-	dir := fs.Arg(0)
-	report, err := validatePackageDir(dir)
+	target := fs.Arg(0)
+	if st, err := os.Stat(target); err == nil && !st.IsDir() {
+		report, err := validateDraftFile(ctx, target)
+		if err != nil {
+			fmt.Fprintln(stderr, err.Error())
+			_ = json.NewEncoder(stdout).Encode(map[string]any{"passed": false, "error": err.Error()})
+			return ExitCode(err)
+		}
+		_ = json.NewEncoder(stdout).Encode(map[string]any{"passed": report.Passed, "score": report.Score.Total, "findings": report.Findings})
+		if !report.Passed {
+			return 4
+		}
+		return 0
+	}
+	report, err := validatePackageDir(target)
 	if err != nil {
 		fmt.Fprintln(stderr, err.Error())
 		_ = json.NewEncoder(stdout).Encode(map[string]any{"passed": false, "error": err.Error()})
 		return ExitCode(err)
 	}
-	_ = json.NewEncoder(stdout).Encode(map[string]any{"passed": report.Passed, "score": report.Score.Total, "findings": len(report.Findings)})
+	_ = json.NewEncoder(stdout).Encode(map[string]any{"passed": report.Passed, "score": report.Score.Total, "findings": report.Findings})
 	if !report.Passed {
 		return 4
 	}
 	return 0
+}
+
+func validateDraftFile(ctx context.Context, path string) (domain.ValidationReport, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return domain.ValidationReport{}, domain.WrapError(domain.CodeIOFailure, "read draft", err)
+	}
+	var draft domain.HarnessDraft
+	if err := yaml.Unmarshal(b, &draft); err != nil {
+		if err2 := json.Unmarshal(b, &draft); err2 != nil {
+			return domain.ValidationReport{}, domain.WrapError(domain.CodeInvalidInput, "parse draft", err)
+		}
+	}
+	report, err := validation.New().Validate(ctx, draft)
+	if err != nil {
+		return domain.ValidationReport{}, err
+	}
+	return report, nil
 }
 
 func validatePackageDir(dir string) (domain.ValidationReport, error) {
@@ -222,29 +253,84 @@ func validatePackageDir(dir string) (domain.ValidationReport, error) {
 	if manifest.SchemaVersion == "" || manifest.ProjectID == "" {
 		return domain.ValidationReport{}, domain.NewError(domain.CodeValidationFailed, "invalid manifest")
 	}
-	// check expected files exist
-	expected := []string{"project.json", "requirement.json", "architecture.json", "modules.json", "contracts.json", "dependency-graph.json", "execution-plan.json", "data-flow.json", "agent-plan.json", "validation-report.json"}
+
 	findings := []domain.Finding{}
-	for _, name := range expected {
-		p := filepath.Join(dir, name)
-		if _, err := os.Stat(p); err != nil {
-			findings = append(findings, domain.Finding{ID: fmt.Sprintf("F-%03d", len(findings)+1), Severity: domain.SeverityHigh, Criterion: "package completeness", Expected: name + " exists", Actual: "missing", Evidence: p})
-		}
+	addFinding := func(criterion, expected, actual, evidence string) {
+		findings = append(findings, domain.Finding{ID: fmt.Sprintf("F-%03d", len(findings)+1), Severity: domain.SeverityHigh, Criterion: criterion, Expected: expected, Actual: actual, Evidence: evidence})
 	}
-	// if validation-report.json exists, try to load it
-	repPath := filepath.Join(dir, "validation-report.json")
-	if rb, err := os.ReadFile(repPath); err == nil {
-		var embedded domain.ValidationReport
-		if err := json.Unmarshal(rb, &embedded); err == nil {
-			if !embedded.Passed {
-				for i := range embedded.Findings {
-					f := embedded.Findings[i]
-					f.ID = fmt.Sprintf("F-%03d", len(findings)+1)
-					findings = append(findings, f)
+
+	harnessPath := filepath.Join(dir, "harness.yaml")
+	hb, err := os.ReadFile(harnessPath)
+	if err != nil {
+		addFinding("package completeness", "harness.yaml exists", "missing", harnessPath)
+	} else {
+		var harness map[string]any
+		if err := yaml.Unmarshal(hb, &harness); err != nil {
+			addFinding("harness parseable", "valid yaml", err.Error(), harnessPath)
+		} else {
+			if sv, _ := harness["schema_version"].(string); sv == "" {
+				addFinding("harness schema_version", "schema_version present", "missing", harnessPath)
+			}
+			if refs, ok := harness["references"].(map[string]any); ok {
+				for k, v := range refs {
+					p, _ := v.(string)
+					if p == "" {
+						addFinding("reference path", "reference path string", "empty", k)
+						continue
+					}
+					if _, err := os.Stat(filepath.Join(dir, p)); err != nil {
+						addFinding("reference exists", p+" exists", "missing", k)
+					}
 				}
+			}
+			modIDs := map[string]struct{}{}
+			if mods, ok := harness["modules"].([]any); ok {
+				for _, m := range mods {
+					if mm, ok := m.(map[string]any); ok {
+						if id, _ := mm["id"].(string); id != "" {
+							modIDs[id] = struct{}{}
+						}
+					}
+				}
+			}
+			mcPath := filepath.Join(dir, "contracts", "module-contracts.yaml")
+			if mcb, err := os.ReadFile(mcPath); err == nil {
+				var mc map[string]any
+				if err := yaml.Unmarshal(mcb, &mc); err == nil {
+					contractIDs := map[string]struct{}{}
+					if mods, ok := mc["modules"].([]any); ok {
+						for _, m := range mods {
+							if mm, ok := m.(map[string]any); ok {
+								if id, _ := mm["id"].(string); id != "" {
+									contractIDs[id] = struct{}{}
+								}
+							}
+						}
+					}
+					for id := range modIDs {
+						if _, ok := contractIDs[id]; !ok {
+							addFinding("module contract coverage", "all harness modules in module-contracts", "missing "+id, mcPath)
+						}
+					}
+				}
+			} else {
+				addFinding("package completeness", "contracts/module-contracts.yaml exists", "missing", mcPath)
 			}
 		}
 	}
+
+	repPath := filepath.Join(dir, "validation", "validation-report.json")
+	if rb, err := os.ReadFile(repPath); err == nil {
+		var embedded domain.ValidationReport
+		if err := json.Unmarshal(rb, &embedded); err == nil && !embedded.Passed {
+			for i := range embedded.Findings {
+				f := embedded.Findings[i]
+				f.ID = fmt.Sprintf("F-%03d", len(findings)+1)
+				findings = append(findings, f)
+			}
+		}
+	}
+
 	passed := len(findings) == 0
 	score := domain.QualityScore{Total: 100, Dimensions: map[string]float64{}}
 	for _, d := range domain.QualityDimensions {
@@ -277,12 +363,20 @@ func runGraph(_ context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	dir := fs.Arg(0)
-	depB, err := os.ReadFile(filepath.Join(dir, "dependency-graph.json"))
+	depPath := filepath.Join(dir, "dependencies", "dependency-graph.json")
+	flowPath := filepath.Join(dir, "dependencies", "data-flow-graph.json")
+	if _, err := os.Stat(depPath); err != nil {
+		depPath = filepath.Join(dir, "dependency-graph.json")
+	}
+	if _, err := os.Stat(flowPath); err != nil {
+		flowPath = filepath.Join(dir, "data-flow.json")
+	}
+	depB, err := os.ReadFile(depPath)
 	if err != nil {
 		fmt.Fprintln(stderr, err.Error())
 		return 6
 	}
-	flowB, err := os.ReadFile(filepath.Join(dir, "data-flow.json"))
+	flowB, err := os.ReadFile(flowPath)
 	if err != nil {
 		fmt.Fprintln(stderr, err.Error())
 		return 6

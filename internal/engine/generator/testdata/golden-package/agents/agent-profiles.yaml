@@ -1,0 +1,6 @@
+profiles:
+    - id: generator
+      role: generator
+    - id: evaluator
+      role: evaluator
+schema_version: agent-profiles/v1

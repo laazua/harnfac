@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- 阶段：P1 B7 accepted，MVP ready for review
-- 状态：B7 集成验收完成
+- 阶段：P1 B7 accepted，G3 acceptance aligned
+- 状态：generator 布局对齐 + AT fixtures 就绪
 - 当前批次：B7（完成）
-- 当前任务：无（待 Human review）
-- 质量分：93（B7 集成 smoke）
+- 当前任务：无（待 Human G3 复核）
+- 质量分：93（B7）
 
 ## Completed Work
 
@@ -58,13 +58,14 @@
 
 ## Next Steps
 
-1. Human review/approval for MVP release；可按 `docs/harness/validation/acceptance-tests.yaml` 逐条复核。
-2. 按需处理 open residuals：T002-F-005/F-006、T004-F-001、T005-F-002、T007-F-001/F-003/F-004、T008-F-002/F-003/F-004、T009-F-006、T010-F-004。
+1. Human 按 `docs/harness/validation/acceptance-tests.yaml` 做 G3 全量复核/签字。
+2. 如需严格 AT-12 CLI 退出码语义，补充 path-traversal draft 场景。
 
 ## B7 Evidence
 
 - G2 smoke: `go build ./...` OK；`go vet ./...` OK；`go test ./...` OK；`go test -race ./...` OK。
-- CLI smoke（fixture）：`generate --goal testdata/projects/sample-web.md --out /tmp/harness-out` => passed true, score 100；`validate /tmp/harness-out` => passed true；重复生成 `/tmp/harness-out-2` 与 `/tmp/harness-out` diff 无差异。
+- CLI smoke（fixture）：`generate --goal testdata/projects/sample-web.md --out /tmp/harness-out` => passed true, score 100；`validate /tmp/harness-out` => passed true；重复生成 diff 无差异。
+- AT alignment smoke：3 个 sample（web/backend/cli）生成均含 `harness.yaml, contracts, dependencies, agents, workflows, validation`，manifest project_id 匹配；validate 通过。AT-06/07/08 draft fixtures 在 `testdata/fixtures/draft/` 验证失败（exit 4）并返回 findings。
 
 ## Constraints
 

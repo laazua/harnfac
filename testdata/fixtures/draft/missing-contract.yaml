@@ -1,0 +1,277 @@
+{
+  "project": {
+    "name": "app",
+    "type": "web",
+    "summary": "s"
+  },
+  "requirement": {
+    "project": {
+      "name": "app",
+      "type": "web",
+      "summary": "s"
+    },
+    "capabilities": [
+      {
+        "id": "order-create",
+        "name": "Order Create",
+        "description": "d",
+        "confidence": "confirmed",
+        "source": "goal"
+      },
+      {
+        "id": "user-query",
+        "name": "User Query",
+        "description": "d",
+        "confidence": "confirmed",
+        "source": "goal"
+      }
+    ]
+  },
+  "architecture": {
+    "style": "modular-monolith",
+    "summary": "s",
+    "components": [
+      {
+        "id": "c1",
+        "name": "C1",
+        "responsibility": "r"
+      }
+    ],
+    "stack": {
+      "language": "go"
+    },
+    "boundaries": [
+      {
+        "module_hint": "order-module",
+        "owns": [
+          "Order"
+        ],
+        "rationale": "r"
+      }
+    ],
+    "decisions": [
+      {
+        "id": "d1",
+        "decision": "d",
+        "rationale": "r"
+      }
+    ]
+  },
+  "modules": {
+    "modules": [
+      {
+        "id": "order-module",
+        "responsibility": "Order",
+        "scope": [
+          "order-create"
+        ],
+        "owns": [
+          "Order"
+        ],
+        "provides": [
+          {
+            "id": "order.create",
+            "kind": "api",
+            "description": "d"
+          }
+        ],
+        "consumes": [
+          {
+            "module": "user-module",
+            "interface": "user.get",
+            "type": "contract"
+          }
+        ],
+        "dependencies": [
+          "user-module"
+        ],
+        "deliverables": [
+          "d"
+        ],
+        "acceptance": [
+          "a"
+        ]
+      },
+      {
+        "id": "user-module",
+        "responsibility": "User",
+        "scope": [
+          "user-query"
+        ],
+        "owns": [
+          "User"
+        ],
+        "provides": [
+          {
+            "id": "user.get",
+            "kind": "api",
+            "description": "d"
+          }
+        ],
+        "consumes": [],
+        "dependencies": [],
+        "deliverables": [
+          "d"
+        ],
+        "acceptance": [
+          "a"
+        ]
+      }
+    ]
+  },
+  "contracts": {
+    "version": "1.0.0",
+    "global_schema": "global-schema.yaml",
+    "modules": [
+      {
+        "module": "order-module",
+        "version": "1.0.0",
+        "status": "approved",
+        "provides": [
+          {
+            "id": "order.create",
+            "kind": "api",
+            "description": "d"
+          }
+        ],
+        "consumes": [
+          {
+            "module": "user-module",
+            "interface": "user.get",
+            "type": "contract"
+          }
+        ],
+        "owns": [
+          "Order"
+        ],
+        "constraints": [
+          "c"
+        ],
+        "acceptance": [
+          "a"
+        ]
+      }
+    ],
+    "apis": [
+      {
+        "id": "order.create",
+        "module": "order-module",
+        "method": "POST",
+        "path": "/orders",
+        "response_schema": "Order"
+      }
+    ]
+  },
+  "dependency_graph": {
+    "nodes": [
+      {
+        "id": "user-module",
+        "level": 0
+      },
+      {
+        "id": "order-module",
+        "level": 1
+      }
+    ],
+    "edges": [
+      {
+        "module": "order-module",
+        "depends_on": "user-module",
+        "type": "contract",
+        "reason": "consumes"
+      }
+    ],
+    "batches": [
+      {
+        "id": "B0",
+        "modules": [
+          "user-module"
+        ],
+        "entry": [
+          "e"
+        ],
+        "exit": [
+          "x"
+        ]
+      },
+      {
+        "id": "B1",
+        "modules": [
+          "order-module"
+        ],
+        "entry": [
+          "e"
+        ],
+        "exit": [
+          "x"
+        ]
+      }
+    ]
+  },
+  "execution_plan": {
+    "batches": [
+      {
+        "id": "B0",
+        "modules": [
+          "user-module"
+        ],
+        "entry": [
+          "e"
+        ],
+        "exit": [
+          "x"
+        ]
+      },
+      {
+        "id": "B1",
+        "modules": [
+          "order-module"
+        ],
+        "entry": [
+          "e"
+        ],
+        "exit": [
+          "x"
+        ]
+      }
+    ]
+  },
+  "data_flow_graph": {
+    "flows": [
+      {
+        "id": "df-01",
+        "from_module": "user-module",
+        "to_module": "order-module",
+        "artifact": "user.get",
+        "protocol": "interface-call",
+        "delivery": "sync",
+        "schema": "user.get"
+      }
+    ]
+  },
+  "agent_plan": {
+    "teams": [
+      {
+        "id": "team-01",
+        "modules": [
+          "order-module",
+          "user-module"
+        ],
+        "roles": [
+          "evaluator",
+          "generator"
+        ],
+        "budget": {
+          "max_context_tokens": 128000,
+          "max_fix_rounds": 3,
+          "max_wall_clock_minutes": 60
+        }
+      }
+    ],
+    "profiles": [
+      "evaluator",
+      "generator"
+    ],
+    "permissions": "docs/harness/agents/tool-permissions.yaml"
+  }
+}

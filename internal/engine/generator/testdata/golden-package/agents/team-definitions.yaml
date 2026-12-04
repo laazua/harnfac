@@ -1,0 +1,13 @@
+schema_version: team-definitions/v1
+teams:
+    - budget:
+        maxcontexttokens: 128000
+        maxfixrounds: 3
+        maxwallclockminutes: 60
+      id: team-01
+      modules:
+        - order-module
+        - user-module
+      roles:
+        - evaluator
+        - generator

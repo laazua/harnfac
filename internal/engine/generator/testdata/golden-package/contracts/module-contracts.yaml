@@ -1,0 +1,34 @@
+modules:
+    - acceptance:
+        - a
+      constraints:
+        - c
+      consumes:
+        - interface: user.get
+          module: user-module
+          type: contract
+      id: order-module
+      owns:
+        - Order
+      provides:
+        - description: d
+          id: order.create
+          kind: api
+      status: approved
+      version: 1.0.0
+    - acceptance:
+        - a
+      constraints:
+        - c
+      consumes: []
+      id: user-module
+      owns:
+        - User
+      provides:
+        - description: d
+          id: user.get
+          kind: api
+      status: approved
+      version: 1.0.0
+project: app
+schema_version: contract-registry/v1

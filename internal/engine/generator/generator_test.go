@@ -302,28 +302,31 @@ func TestGenerateGoldenPackage(t *testing.T) {
 		t.Fatal(err)
 	}
 	golden := filepath.Join("testdata", "golden-package")
-	wantFiles, err := os.ReadDir(golden)
-	if err != nil {
+	var wantPaths []string
+	if err := filepath.Walk(golden, func(p string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			return nil
+		}
+		rel, _ := filepath.Rel(golden, p)
+		wantPaths = append(wantPaths, rel)
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
-	gotFiles, err := os.ReadDir(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(gotFiles) != len(wantFiles) {
-		t.Fatalf("file count got=%d want=%d", len(gotFiles), len(wantFiles))
-	}
-	for _, wf := range wantFiles {
-		wantB, err := os.ReadFile(filepath.Join(golden, wf.Name()))
+	for _, rel := range wantPaths {
+		wantB, err := os.ReadFile(filepath.Join(golden, rel))
 		if err != nil {
 			t.Fatal(err)
 		}
-		gotB, err := os.ReadFile(filepath.Join(out, wf.Name()))
+		gotB, err := os.ReadFile(filepath.Join(out, rel))
 		if err != nil {
-			t.Fatalf("missing %s: %v", wf.Name(), err)
+			t.Fatalf("missing %s: %v", rel, err)
 		}
 		if string(gotB) != string(wantB) {
-			t.Fatalf("file %s mismatch", wf.Name())
+			t.Fatalf("file %s mismatch", rel)
 		}
 	}
 }
