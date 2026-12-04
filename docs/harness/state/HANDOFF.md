@@ -6,10 +6,10 @@
 
 ## Current Status
 
-- 阶段：P1 B7 accepted，G3 acceptance aligned
-- 状态：G3 验收 14/14 passed，待 Human 审批发布
+- 阶段：P1 released
+- 状态：MVP 已获 Human 批准发布
 - 当前批次：B7（完成）
-- 当前任务：Human 审批发布（G3）
+- 当前任务：无
 - 质量分：93（B7）
 
 ## Completed Work
@@ -58,8 +58,8 @@
 
 ## Next Steps
 
-1. Human Approver 审阅 `docs/artifacts/qa/G3-acceptance.yaml` 并签字批准 MVP 发布。
-2. 发布后按残留项清单处理 low/medium findings。
+1. 按需打发布 tag（如 `v0.1.0-mvp`）。
+2. 按残留项清单处理 low/medium findings。
 
 ## B7 Evidence
 

@@ -107,3 +107,15 @@
   - `docs/artifacts/qa/G3-acceptance.yaml`（AT-01~AT-14: 14 passed / 0 failed / 0 blocked）
   - 关键提交：`2067ede`、`eb6abc7`、`aaaa12d`、`095b2b1`、`09d606e`
 - 后果：可进入发布/打标签流程；残留 low/medium findings 按 HANDOFF 清单后续处理。
+
+## ADR-014 MVP 发布批准（G3）
+
+- 状态：accepted
+- 日期：2026-12-04
+- 批准人：Human Approver
+- 背景：B1-B7 完成，G3 验收已执行。
+- 决定：批准 harnfac MVP（generate-only Harness Package）发布。
+- 证据：
+  - `docs/artifacts/qa/G3-acceptance.yaml`（AT-01~AT-14: 14 passed / 0 failed / 0 blocked）
+  - 关键提交：`2067ede`、`eb6abc7`、`aaaa12d`、`095b2b1`、`09d606e`
+- 后果：可进入发布/打标签流程；残留 low/medium findings 按 HANDOFF 清单后续处理。

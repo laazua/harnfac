@@ -60,8 +60,8 @@ last_updated: "2026-12-04"
 
 ## Next Action
 
-1. Human Approver 审阅 `docs/artifacts/qa/G3-acceptance.yaml`，确认后在 `state/DECISIONS.md`/发布记录签字批准 MVP 发布（G3）。
-2. 发布后可按残留项清单处理 low/medium findings。
+1. 按需打发布 tag（如 `v0.1.0-mvp`）。
+2. 按 HANDOFF 残留项清单处理 low/medium findings。
 
 ## Update Rule
 
