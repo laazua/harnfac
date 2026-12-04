@@ -6,11 +6,11 @@
 
 ## Current Status
 
-- 阶段：P1 B6 in progress
-- 状态：T-010 实现与 G1 通过，等待独立 QA
-- 当前批次：B6
-- 当前任务：T-010 app（testing）
-- 质量分：94（T-009 最新）
+- 阶段：P1 B7 accepted，MVP ready for review
+- 状态：B7 集成验收完成
+- 当前批次：B7（完成）
+- 当前任务：无（待 Human review）
+- 质量分：93（B7 集成 smoke）
 
 ## Completed Work
 
@@ -31,10 +31,12 @@
 - T-006 module-engine：accepted（93/100），QA 见 `docs/artifacts/qa/T-006-qa.yaml`。
 - T-007 agent-designer：accepted（88/100），QA 见 `docs/artifacts/qa/T-007-qa.yaml`。
 - T-008 validation-engine：accepted（97/100），QA 见 `docs/artifacts/qa/T-008-qa.yaml`。
+- T-009 generator-engine：accepted（94/100），QA 见 `docs/artifacts/qa/T-009-qa.yaml`。
+- T-010 app：accepted（93/100），QA 见 `docs/artifacts/qa/T-010-qa.yaml`。
 
 ## In Progress
 
-- T-010 app 等待独立 QA（`docs/artifacts/qa/T-010-qa.yaml`）。
+- 无。B1-B7 完成。
 
 ## Known Issues
 
@@ -56,9 +58,13 @@
 
 ## Next Steps
 
-1. 对 T-010 运行独立 Evaluator QA，产出 `docs/artifacts/qa/T-010-qa.yaml`。
-2. QA 通过后标记 B6 accepted，推进 B7/发布收尾。
-3. 保持过程产物只写 `docs/artifacts/`，根目录不新增目录。
+1. Human review/approval for MVP release；可按 `docs/harness/validation/acceptance-tests.yaml` 逐条复核。
+2. 按需处理 open residuals：T002-F-005/F-006、T004-F-001、T005-F-002、T007-F-001/F-003/F-004、T008-F-002/F-003/F-004、T009-F-006、T010-F-004。
+
+## B7 Evidence
+
+- G2 smoke: `go build ./...` OK；`go vet ./...` OK；`go test ./...` OK；`go test -race ./...` OK。
+- CLI smoke（fixture）：`generate --goal testdata/projects/sample-web.md --out /tmp/harness-out` => passed true, score 100；`validate /tmp/harness-out` => passed true；重复生成 `/tmp/harness-out-2` 与 `/tmp/harness-out` diff 无差异。
 
 ## Constraints
 
