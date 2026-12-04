@@ -6,8 +6,8 @@
 
 ```yaml
 project: harnfac
-phase: P1-b7-accepted
-status: g3_passed_pending_human_approval
+phase: P1-released
+status: release
 current_batch: B7
 current_task: integration
 quality_score: 93
