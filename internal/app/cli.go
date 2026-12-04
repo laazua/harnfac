@@ -48,9 +48,66 @@ func ExitCode(err error) int {
 }
 
 // RunCLI executes the CLI with args and returns exit code.
+const mainHelp = `harnfac - generate a verifiable Harness Package from a project goal
+
+Usage:
+  harnfac <command> [options]
+
+Commands:
+  generate   Generate a Harness Package from a goal
+  validate   Validate a package directory or draft file
+  graph      Output dependency and data-flow graphs from a package
+  export     Export package manifest as JSON or YAML
+  help       Show this help
+
+Generate options:
+  --goal <text|file>        Goal text or path to goal file (required)
+  --out <dir>               Output directory (required)
+  --type <type>             Project type hint: web|backend|fullstack|cli|...
+  --assume-yes              Approve blocking questions automatically
+  --dry-run                 Run analysis/validation without writing package
+  --llm-fixture <files>     Comma-separated fixture response files (deterministic, no network)
+  --llm-provider <name>     Provider preset: openai|deepseek|openrouter|ollama|together|groq|siliconflow|moonshot
+  --llm-base-url <url>      OpenAI-compatible base URL (overrides preset)
+  --llm-api-key <key>       LLM API key
+  --llm-model <model>       LLM model (overrides preset)
+
+Validate:
+  harnfac validate <package-dir|draft-file>
+
+Graph:
+  harnfac graph <package-dir>
+
+Export:
+  harnfac export <package-dir> --format json|yaml
+
+Environment variables:
+  HARNFAC_LLM_FIXTURE       Comma-separated fixture files
+  HARNFAC_LLM_PROVIDER      Provider preset name
+  HARNFAC_LLM_BASE_URL      OpenAI-compatible base URL
+  HARNFAC_LLM_API_KEY       LLM API key
+  HARNFAC_LLM_MODEL         LLM model name
+
+Exit codes:
+  0  Success
+  2  Invalid input / usage error
+  3  Contract violation
+  4  Validation failed
+  5  LLM failure
+  6  I/O failure
+  7  Approval required (blocking questions without --assume-yes)
+
+Examples:
+  harnfac generate --goal "Build a task board API" --out ./out --llm-provider deepseek --llm-api-key $KEY --llm-model deepseek-chat
+  HARNFAC_LLM_FIXTURE=req.json,arch.json,mod.json,con.json harnfac generate --goal goal.md --out ./out
+  harnfac validate ./out
+  harnfac graph ./out
+  harnfac export ./out --format yaml
+`
+
 func RunCLI(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) < 1 {
-		fmt.Fprintln(stderr, "usage: harnfac <generate|validate|graph|export>")
+		fmt.Fprint(stderr, mainHelp)
 		return 2
 	}
 	switch args[0] {
@@ -63,12 +120,21 @@ func RunCLI(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	case "export":
 		return runExport(ctx, args[1:], stdout, stderr)
 	case "help", "-h", "--help":
-		fmt.Fprintln(stdout, "usage: harnfac <generate|validate|graph|export>")
+		fmt.Fprint(stdout, mainHelp)
 		return 0
 	default:
-		fmt.Fprintf(stderr, "unknown command: %s\n", args[0])
+		fmt.Fprintf(stderr, "unknown command: %s\n\n%s", args[0], mainHelp)
 		return 2
 	}
+}
+
+func hasHelpArg(args []string) bool {
+	for _, a := range args {
+		if a == "-h" || a == "--help" || a == "help" {
+			return true
+		}
+	}
+	return false
 }
 
 func reorderArgs(args []string, flagsWithValue map[string]bool) []string {
@@ -94,6 +160,10 @@ func reorderArgs(args []string, flagsWithValue map[string]bool) []string {
 	return append(flags, pos...)
 }
 func runGenerate(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if hasHelpArg(args) {
+		fmt.Fprint(stdout, mainHelp)
+		return 0
+	}
 	fs := flag.NewFlagSet("generate", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	goal := fs.String("goal", "", "goal text or file path")
@@ -218,6 +288,10 @@ func buildPipeline(client domain.LLM) *Pipeline {
 }
 
 func runValidate(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if hasHelpArg(args) {
+		fmt.Fprint(stdout, mainHelp)
+		return 0
+	}
 	fs := flag.NewFlagSet("validate", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	if err := fs.Parse(reorderArgs(args, map[string]bool{})); err != nil {
@@ -393,6 +467,10 @@ func validatePackageDir(dir string) (domain.ValidationReport, error) {
 }
 
 func runGraph(_ context.Context, args []string, stdout, stderr io.Writer) int {
+	if hasHelpArg(args) {
+		fmt.Fprint(stdout, mainHelp)
+		return 0
+	}
 	fs := flag.NewFlagSet("graph", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	if err := fs.Parse(reorderArgs(args, map[string]bool{})); err != nil {
@@ -436,6 +514,10 @@ func runGraph(_ context.Context, args []string, stdout, stderr io.Writer) int {
 }
 
 func runExport(_ context.Context, args []string, stdout, stderr io.Writer) int {
+	if hasHelpArg(args) {
+		fmt.Fprint(stdout, mainHelp)
+		return 0
+	}
 	fs := flag.NewFlagSet("export", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	format := fs.String("format", "json", "export format: json|yaml")
