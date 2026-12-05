@@ -1,0 +1,26 @@
+task_id: T-022
+module_id: integration
+contract_version: "1.0.0"
+batch: B14
+owner: team-integration
+status: approved
+scope:
+  in:
+    - 原子写文件 fsync + 目录 fsync
+    - append-only audit 每次写入后 fsync
+    - 清理测试阈值 flaky（并发断言改为下界+上界）
+  out:
+    - 完整 WAL、跨文件系统事务
+inputs: [internal/engine/scheduler, internal/engine/runtime, T-016-F-002]
+outputs: [durability 实现与测试, docs/artifacts/implementation/B14-hardening.md, docs/artifacts/qa/T-022-qa.yaml]
+success_criteria:
+  - 状态/审批/报告写入后完成 fsync
+  - audit 行落盘后 fsync
+  - 无 temp 残留；全量 race 通过
+failure_criteria: [掉电后出现半写 JSON, 测试仍 flaky]
+verification:
+  commands: [gofmt -l ., "go vet ./...", "go test ./...", "go test -race ./..."]
+  evidence: [docs/artifacts/implementation/B14-selfcheck.txt]
+deliverables: [代码、测试、报告]
+risks: [fsync 略增延迟，属预期]
+rollback: [移除 Sync 调用]

@@ -256,6 +256,24 @@ batches:
       - gofmt/vet/test/race 全绿
     gate: G3
 
+  - id: B14
+    name: Runtime 收尾加固
+    modules: [scheduler-orchestrator, app, integration]
+    teams: [team-runtime, team-integration]
+    parallel: false
+    entry:
+      - B13 已发布（v0.2.1）
+      - follow-up T-014-F-003、T-015-F-002、T-016-F-002
+    fixtures:
+      - internal/engine/scheduler/scheduler_test.go
+      - internal/app/runtime_cli_test.go
+    exit:
+      - 同一 plan 跨进程互斥，冲突退出 2
+      - 超时退出 8、取消退出 9、失败退出 4
+      - 状态与审计 fsync；并发测试不再 flaky
+      - gofmt/vet/test/race 全绿
+    gate: G3
+
 circuit_breaker:
   no_quality_gain_rounds: 2
   max_fix_rounds: 3

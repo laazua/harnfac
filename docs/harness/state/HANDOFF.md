@@ -7,9 +7,9 @@
 ## Current Status
 
 - 阶段：P2-runtime-development
-- 状态：P2 已发布（`v0.2.0-runtime`）；加固版已发布（`v0.2.1`）；B8~B13 accepted
-- 当前批次：B13（已完成）
-- 当前任务：T-019 crash-safety（accepted）
+- 状态：P2（`v0.2.0-runtime`）、B13（`v0.2.1`）、B14（`v0.2.2`）已发布；B8~B14 accepted
+- 当前批次：B14（已完成）
+- 当前任务：T-022 durability（accepted）
 - 质量分：92
 
 ## Completed Work
@@ -30,15 +30,14 @@
 
 ## In Progress
 
-- 无进行中任务；P2 与 B13 加固已签收发布。
+- 无进行中任务；B14 已签收并发布 `v0.2.2`。
 
 ## Known Issues
 
-- T-014-F-003 (low)：单进程 filesystem 状态，无跨进程锁。
-- T-015-F-002 (low)：退出码 4 覆盖多种失败。
-- T-016-F-002 (low)：并发断言依赖时间窗口。
+- P3 真实 LLM Agent 接入尚未开始（需新 CR/ADR）。
+- 已关闭：T-014-F-001/002/003、T-015-F-001/002、T-016-F-001/002。
 - T-012-F-001/002、T-013-F-001/002 仍在 follow-up（非阻塞）。
-- 已修复：T-014-F-001（workspace 保留上限）、T-014-F-002 / T-015-F-001（`approve --list`）、T-016-F-001（真实 SIGKILL 测试 + 原子写）。
+- 锁为非阻塞语义：并发调用直接退出 2，不排队。
 
 ## Important Decisions
 
@@ -46,13 +45,14 @@
 - ADR-018：P2 v0.2.0-runtime 发布；ADR-019：v0.2.1 加固发布。
 - 调度状态目录：`<plan-dir>/.harnfac/state/`；审批 `approvals.json`；审计 append-only `audit.jsonl`。
 - 默认 workspace 根：`<plan-dir>/.harnfac/workspaces`；默认每个 project/task 保留 10 个。
-- 状态文件使用 temp+rename 原子写。
+- 状态文件使用 temp+rename 原子写，并 fsync 文件与目录；审计每次写入后 fsync。
+- 同一 plan 使用 flock 互斥；超时退出 8、取消退出 9、失败退出 4。
 
 ## Next Steps
 
-1. 讨论 P3 方向（真实 LLM Agent 接入 / 并行公平性 / 多项目状态），需新 CR/ADR。
-2. 可选小项：跨进程文件锁、退出码细分。
-3. 如需更强的掉电保证，为原子写增加 fsync。
+1. 启动 P3：真实 LLM Agent 接入（新 CR/ADR）。
+2. 可选：任务级退出码、跨主机调度评估。
+3. 关闭 T-012/T-013 残余 follow-up。
 
 ## Constraints
 

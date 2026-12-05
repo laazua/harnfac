@@ -172,3 +172,21 @@
   - `docs/artifacts/implementation/B13-selfcheck.txt`
   - `docs/artifacts/qa/T-017-qa.yaml`、`T-018-qa.yaml`、`T-019-qa.yaml`
 - 后果：T-014-F-001/002、T-015-F-001、T-016-F-001 关闭；T-014-F-003、T-015-F-002、T-016-F-002 保留为非阻塞。
+
+## ADR-020 P2.2 Runtime 收尾发布批准
+
+- 状态：accepted
+- 日期：2026-12-05
+- 批准人：Human Approver
+- 背景：B13 后剩余三个非阻塞 follow-up：无跨进程锁、退出码 4 语义过宽、原子写未 fsync；并发测试存在耗时 flaky。
+- 决定：完成 B14 并发布 `v0.2.2`。
+- 内容：
+  - 同一 plan 的 state 目录使用 flock 排他锁；orchestrate/approve 冲突退出 2。
+  - 编排退出码细分：失败 4、超时 8、取消 9；取消仍写 report 与状态。
+  - 状态/审批/报告 temp+rename 后 fsync 文件与目录；审计逐行 fsync。
+  - 并发测试改为时间戳上下界断言，移除总耗时判断。
+- 证据：
+  - `docs/artifacts/implementation/B14-hardening.md`
+  - `docs/artifacts/implementation/B14-selfcheck.txt`
+  - `docs/artifacts/qa/T-020-qa.yaml`、`T-021-qa.yaml`、`T-022-qa.yaml`
+- 后果：T-014-F-003、T-015-F-002、T-016-F-002 关闭；B14 全量 race 通过。P3（真实 LLM Agent 接入）需新 CR/ADR。

@@ -1,0 +1,10 @@
+task_id: T-020
+reviewer_role: evaluator
+decision: approved
+reviewed_at: "2026-12-05"
+checks:
+  - requirement: 契约完整性
+    result: pass
+  - requirement: 失败模式
+    result: pass
+    note: 非阻塞 + 明确错误，不做隐式等待。

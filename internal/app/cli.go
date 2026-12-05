@@ -136,9 +136,12 @@ Options:
 
 Exit codes:
   0  All tasks succeeded
-  4  A task failed/timed out/canceled
+  2  Invalid input or another run holds the plan lock
+  4  A task failed
   6  I/O failure
   7  Blocked awaiting approval
+  8  A task timed out
+  9  Run canceled
 `
 
 const approveHelp = `Usage:
@@ -700,6 +703,14 @@ func runOrchestrate(ctx context.Context, args []string, stdout, stderr io.Writer
 	case domain.RunStatusBlockedApproval:
 		return 7
 	default:
+		for _, run := range report.Runs {
+			switch run.Status {
+			case domain.RunStatusTimedOut:
+				return 8
+			case domain.RunStatusCanceled:
+				return 9
+			}
+		}
 		return 4
 	}
 }

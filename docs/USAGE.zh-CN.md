@@ -91,6 +91,7 @@ HARNFAC_LLM_MODEL=deepseek-chat \
 ```
 
 - 状态写入 `<plan-dir>/.harnfac/state/`（`audit.jsonl`、`report.json`、`tasks/*.json`）。
+- 同一 plan 同时只允许一个 `orchestrate`/`approve`；第二个进程退出码 `2`。
 - 默认 workspace 根目录：`<plan-dir>/.harnfac/workspaces`。
 - `--keep-workspaces` 按 project/task 保留最新 N 个 workspace（默认 10，`0` 表示全部保留）。
 - 等待审批返回退出码 `7`；任务失败返回 `4`。
@@ -138,12 +139,14 @@ HARNFAC_LLM_FIXTURE="testdata/llm/pipeline-req.json,testdata/llm/pipeline-arch.j
 ## 退出码
 
 - `0`：成功
-- `2`：输入错误
+- `2`：输入错误（含：同一 plan 已有运行持锁）
 - `3`：契约错误
-- `4`：校验失败
+- `4`：校验失败或任务失败
 - `5`：LLM 失败
 - `6`：I/O 失败
-- `7`：需要审批（存在阻塞性问题且未 `--assume-yes`）
+- `7`：需要审批（存在阻塞性问题且未 `--assume-yes`，或编排被审批门阻塞）
+- `8`：任务超时
+- `9`：编排被取消
 
 ## 限制
 

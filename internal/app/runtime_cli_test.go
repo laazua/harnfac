@@ -172,3 +172,33 @@ func TestCLIKeepWorkspaces(t *testing.T) {
 		t.Fatalf("retained %d workspaces, want 1", len(entries))
 	}
 }
+
+func TestCLIOrchestrateTimeoutExit(t *testing.T) {
+	dir := t.TempDir()
+	planPath := writePlan(t, dir, domain.OrchestrationPlan{
+		ProjectID: "proj-1",
+		Tasks: []domain.OrchestrationTask{
+			{ID: "task-1", AgentID: "agent-1", TimeoutSeconds: 1, Command: []string{"bash", "-c", "sleep 5"}},
+		},
+	})
+	var stdout, stderr bytes.Buffer
+	if code := app.RunCLI(context.Background(), []string{"orchestrate", "--plan", planPath}, &stdout, &stderr); code != 8 {
+		t.Fatalf("code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}
+}
+
+func TestCLIOrchestrateCanceledExit(t *testing.T) {
+	dir := t.TempDir()
+	planPath := writePlan(t, dir, domain.OrchestrationPlan{
+		ProjectID: "proj-1",
+		Tasks: []domain.OrchestrationTask{
+			{ID: "task-1", AgentID: "agent-1", Command: []string{"bash", "-c", "sleep 5"}},
+		},
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var stdout, stderr bytes.Buffer
+	if code := app.RunCLI(ctx, []string{"orchestrate", "--plan", planPath}, &stdout, &stderr); code != 9 {
+		t.Fatalf("code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}
+}

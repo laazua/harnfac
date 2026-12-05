@@ -49,6 +49,11 @@ func (s *Scheduler) Orchestrate(ctx context.Context, req domain.OrchestrationReq
 	if err := os.MkdirAll(stateDir, 0o755); err != nil {
 		return domain.OrchestrationReport{}, domain.WrapError(domain.CodeIOFailure, "create state dir", err)
 	}
+	release, err := acquireStateLock(stateDir)
+	if err != nil {
+		return domain.OrchestrationReport{}, err
+	}
+	defer release()
 	auditPath := filepath.Join(stateDir, "audit.jsonl")
 	approvals, err := loadApprovals(stateDir)
 	if err != nil {
@@ -134,6 +139,9 @@ func (s *Scheduler) Orchestrate(ctx context.Context, req domain.OrchestrationReq
 		for id, st := range levelResults {
 			results[id] = st
 		}
+		if ctx.Err() != nil {
+			break
+		}
 	}
 
 	report := domain.OrchestrationReport{
@@ -179,9 +187,18 @@ func (s *Scheduler) runBatch(ctx context.Context, plan domain.OrchestrationPlan,
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			if ctx.Err() != nil {
+				mu.Lock()
+				results[task.ID] = canceledStatus("run-"+task.ID, task.ID)
+				mu.Unlock()
+				return
+			}
 			select {
 			case sem <- struct{}{}:
 			case <-ctx.Done():
+				mu.Lock()
+				results[task.ID] = canceledStatus("run-"+task.ID, task.ID)
+				mu.Unlock()
 				return
 			}
 			defer func() { <-sem }()
@@ -192,9 +209,6 @@ func (s *Scheduler) runBatch(ctx context.Context, plan domain.OrchestrationPlan,
 		}()
 	}
 	wg.Wait()
-	if err := ctx.Err(); err != nil {
-		return nil, domain.WrapError(domain.CodeInvalidInput, "orchestration canceled", err)
-	}
 	return results, nil
 }
 
@@ -374,6 +388,9 @@ func (s *Scheduler) appendAudit(path string, event domain.AuditEvent) error {
 	if _, err := f.Write(append(b, '\n')); err != nil {
 		return domain.WrapError(domain.CodeIOFailure, "write audit log", err)
 	}
+	if err := f.Sync(); err != nil {
+		return domain.WrapError(domain.CodeIOFailure, "sync audit log", err)
+	}
 	return nil
 }
 
@@ -520,6 +537,17 @@ func summarize(runs []domain.AgentRunStatus) string {
 	return fmt.Sprintf("succeeded=%d failed=%d blocked=%d", ok, failed, blocked)
 }
 
+func canceledStatus(runID, taskID string) domain.AgentRunStatus {
+	return domain.AgentRunStatus{
+		RunID:      runID,
+		TaskID:     taskID,
+		Status:     domain.RunStatusCanceled,
+		ErrorCode:  "canceled",
+		Message:    "orchestration canceled",
+		FinishedAt: time.Now().UTC(),
+	}
+}
+
 func failedStatus(runID, taskID string, err error) domain.AgentRunStatus {
 	code := string(domain.CodeOf(err))
 	if code == "" {
@@ -563,6 +591,10 @@ func writeFileAtomic(path string, data []byte) error {
 		tmp.Close()
 		return domain.WrapError(domain.CodeIOFailure, "write temp file", err).WithDetail("path", path)
 	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return domain.WrapError(domain.CodeIOFailure, "sync temp file", err).WithDetail("path", path)
+	}
 	if err := tmp.Close(); err != nil {
 		return domain.WrapError(domain.CodeIOFailure, "close temp file", err).WithDetail("path", path)
 	}
@@ -572,5 +604,15 @@ func writeFileAtomic(path string, data []byte) error {
 	if err := os.Rename(tmpName, path); err != nil {
 		return domain.WrapError(domain.CodeIOFailure, "rename temp file", err).WithDetail("path", path)
 	}
+	syncDir(dir)
 	return nil
+}
+
+func syncDir(dir string) {
+	d, err := os.Open(dir)
+	if err != nil {
+		return
+	}
+	defer d.Close()
+	_ = d.Sync()
 }

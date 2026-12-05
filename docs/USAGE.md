@@ -91,6 +91,7 @@ Execute a runtime orchestration plan (DAG of local agent tasks).
 ```
 
 - State is written to `<plan-dir>/.harnfac/state/` (`audit.jsonl`, `report.json`, `tasks/*.json`).
+- One `orchestrate`/`approve` per plan at a time; a second process exits `2`.
 - Default workspace root: `<plan-dir>/.harnfac/workspaces`.
 - `--keep-workspaces` keeps the newest N workspaces per project/task (default 10, `0` keeps all).
 - Blocked approvals return exit code `7`; failed tasks return `4`.
@@ -138,12 +139,14 @@ The generated package includes:
 ## Exit Codes
 
 - `0`: success
-- `2`: invalid input
+- `2`: invalid input (also: another run holds the plan lock)
 - `3`: contract violation
-- `4`: validation failed
+- `4`: validation failed, or a task failed
 - `5`: LLM failure
 - `6`: I/O failure
-- `7`: approval required (blocking questions without `--assume-yes`)
+- `7`: approval required (blocking questions without `--assume-yes`, or a blocked orchestration)
+- `8`: a task timed out
+- `9`: orchestration canceled
 
 ## Limitations
 

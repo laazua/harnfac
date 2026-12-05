@@ -186,19 +186,14 @@ func TestOrchestrateRespectsMaxParallel(t *testing.T) {
 		})
 	}
 	plan := domain.OrchestrationPlan{ProjectID: "proj-1", Tasks: tasks}
-	start := time.Now()
 	report, err := s.Orchestrate(context.Background(), domain.OrchestrationRequest{
 		ProjectID: "proj-1", PlanPath: writePlan(t, dir, plan), MaxParallel: 2,
 	})
 	if err != nil {
 		t.Fatalf("Orchestrate: %v", err)
 	}
-	elapsed := time.Since(start)
 	if report.Status != domain.RunStatusSucceeded {
 		t.Fatalf("status=%q summary=%q", report.Status, report.Summary)
-	}
-	if elapsed > 1800*time.Millisecond {
-		t.Fatalf("elapsed too long (%v), concurrency not applied", elapsed)
 	}
 	type interval struct{ s, e int64 }
 	intervals := make([]interval, 0, n)
@@ -241,5 +236,52 @@ func TestOrchestrateRespectsMaxParallel(t *testing.T) {
 	}
 	if max > 2 {
 		t.Fatalf("max concurrency %d exceeds limit 2", max)
+	}
+	if max < 2 {
+		t.Fatalf("max concurrency %d: tasks did not run in parallel", max)
+	}
+}
+
+func TestOrchestrateRejectsConcurrentRun(t *testing.T) {
+	s, dir := newTestScheduler(t)
+	planPath := writePlan(t, dir, domain.OrchestrationPlan{
+		ProjectID: "proj-1",
+		Tasks: []domain.OrchestrationTask{
+			{ID: "task-1", AgentID: "agent-1", Command: []string{"true"}},
+		},
+	})
+	release, err := acquireStateLock(filepath.Join(dir, ".harnfac", "state"))
+	if err != nil {
+		t.Fatalf("acquire lock: %v", err)
+	}
+	if _, err := s.Orchestrate(context.Background(), domain.OrchestrationRequest{ProjectID: "proj-1", PlanPath: planPath}); err == nil {
+		t.Fatal("expected lock conflict")
+	}
+	release()
+	report, err := s.Orchestrate(context.Background(), domain.OrchestrationRequest{ProjectID: "proj-1", PlanPath: planPath})
+	if err != nil {
+		t.Fatalf("Orchestrate after release: %v", err)
+	}
+	if report.Status != domain.RunStatusSucceeded {
+		t.Fatalf("status=%q", report.Status)
+	}
+}
+
+func TestOrchestrateCanceledContext(t *testing.T) {
+	s, dir := newTestScheduler(t)
+	planPath := writePlan(t, dir, domain.OrchestrationPlan{
+		ProjectID: "proj-1",
+		Tasks: []domain.OrchestrationTask{
+			{ID: "task-1", AgentID: "agent-1", Command: []string{"true"}},
+		},
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	report, err := s.Orchestrate(ctx, domain.OrchestrationRequest{ProjectID: "proj-1", PlanPath: planPath})
+	if err != nil {
+		t.Fatalf("Orchestrate: %v", err)
+	}
+	if len(report.Runs) != 1 || report.Runs[0].Status != domain.RunStatusCanceled {
+		t.Fatalf("runs=%+v", report.Runs)
 	}
 }

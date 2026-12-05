@@ -348,7 +348,7 @@ modules:
       - 产物不含绝对路径、密钥、未替换占位符。
 
   - id: app
-    version: 1.1.1
+    version: 1.1.2
     status: approved
     path: internal/app
     team: team-integration
@@ -493,17 +493,18 @@ modules:
       - gofmt/go vet/go test/go test -race 通过。
 
   - id: scheduler-orchestrator
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     path: internal/engine/scheduler
     team: team-runtime
     depends_on: [core-domain, agent-runtime, workspace-manager, dependency-engine, validation-engine]
-    responsibility: 编排任务 DAG，管理队列、并发、重试、熔断、审批、恢复和审计。
+    responsibility: 编排任务 DAG，管理队列、并发、重试、熔断、审批、恢复和审计；单 plan 状态目录加跨进程锁。
     owns:
       - Orchestration 请求与报告
       - 调度队列与状态机
       - 审批门、重试熔断、恢复
       - append-only 审计日志
+      - 单 plan 跨进程状态锁
     provides:
       - id: scheduler.orchestrator
         kind: port

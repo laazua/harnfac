@@ -32,6 +32,11 @@ func ResolveApproval(planPath, taskID string, approve bool, by string) (domain.A
 		return domain.ApprovalRequest{}, domain.NewError(domain.CodeInvalidInput, "task id is required")
 	}
 	stateDir := stateDirForPlan(planPath)
+	release, err := acquireStateLock(stateDir)
+	if err != nil {
+		return domain.ApprovalRequest{}, err
+	}
+	defer release()
 	approvals, err := loadApprovals(stateDir)
 	if err != nil {
 		return domain.ApprovalRequest{}, err

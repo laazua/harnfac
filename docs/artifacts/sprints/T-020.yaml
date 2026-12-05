@@ -1,0 +1,27 @@
+task_id: T-020
+module_id: scheduler-orchestrator
+contract_version: "1.0.0"
+batch: B14
+owner: team-runtime
+status: approved
+scope:
+  in:
+    - 每个 plan 的 state 目录上使用 flock 排他锁
+    - orchestrate 与 approve 共享同一把锁
+    - 冲突返回结构化错误与退出码 2；进程退出自动释放
+  out:
+    - 跨主机锁、等待排队、锁超时重试
+inputs: [internal/engine/scheduler, T-014-F-003]
+outputs: [lock 实现与测试, docs/artifacts/implementation/B14-hardening.md, docs/artifacts/qa/T-020-qa.yaml]
+success_criteria:
+  - 持锁时 Orchestrate 立即失败
+  - 释放后同一 plan 可继续
+  - SIGKILL 后锁自动释放，resume 可运行
+  - go test/race 通过
+failure_criteria: [第二个进程破坏状态文件, 锁泄漏导致永久阻塞]
+verification:
+  commands: [gofmt -l ., "go vet ./...", "go test ./...", "go test -race ./..."]
+  evidence: [docs/artifacts/implementation/B14-selfcheck.txt]
+deliverables: [代码、测试、报告]
+risks: [flock 依赖 Unix/Linux]
+rollback: [移除 acquireStateLock 调用]

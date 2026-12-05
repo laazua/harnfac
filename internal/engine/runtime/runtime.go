@@ -181,6 +181,10 @@ func writeStatus(runDir string, st domain.AgentRunStatus) error {
 		tmp.Close()
 		return domain.WrapError(domain.CodeIOFailure, "write temp status", err).WithDetail("path", path)
 	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return domain.WrapError(domain.CodeIOFailure, "sync temp status", err).WithDetail("path", path)
+	}
 	if err := tmp.Close(); err != nil {
 		return domain.WrapError(domain.CodeIOFailure, "close temp status", err).WithDetail("path", path)
 	}
@@ -190,5 +194,15 @@ func writeStatus(runDir string, st domain.AgentRunStatus) error {
 	if err := os.Rename(tmpName, path); err != nil {
 		return domain.WrapError(domain.CodeIOFailure, "rename temp status", err).WithDetail("path", path)
 	}
+	syncDir(runDir)
 	return nil
+}
+
+func syncDir(dir string) {
+	d, err := os.Open(dir)
+	if err != nil {
+		return
+	}
+	defer d.Close()
+	_ = d.Sync()
 }
