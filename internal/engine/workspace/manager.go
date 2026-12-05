@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -16,11 +17,22 @@ import (
 // Manager implements domain.WorkspaceManager using local filesystem directories.
 type Manager struct {
 	baseDir string
+	keep    int
 }
 
-// New creates a workspace manager rooted at baseDir.
+// DefaultKeep bounds retained workspaces per project/task so runs do not fill the disk.
+const DefaultKeep = 10
+
+// New creates a workspace manager rooted at baseDir that keeps the newest 10
+// workspaces per project/task.
 func New(baseDir string) *Manager {
-	return &Manager{baseDir: filepath.Clean(baseDir)}
+	return NewWithRetention(baseDir, DefaultKeep)
+}
+
+// NewWithRetention creates a manager that keeps the newest keep workspaces per
+// project/task. keep <= 0 disables pruning.
+func NewWithRetention(baseDir string, keep int) *Manager {
+	return &Manager{baseDir: filepath.Clean(baseDir), keep: keep}
 }
 
 // Prepare validates the request and creates an isolated workspace directory.
@@ -73,7 +85,62 @@ func (m *Manager) Prepare(ctx context.Context, req domain.WorkspaceRequest) (dom
 		_ = os.RemoveAll(wsPath)
 		return domain.Workspace{}, err
 	}
+	// Retention is best-effort: failing to delete an old run must not fail this one.
+	m.prune(ctx, req.ProjectID, req.TaskID, wsPath)
 	return ws, nil
+}
+
+// prune removes the oldest workspaces for one project/task beyond the retention
+// limit, never the current workspace.
+func (m *Manager) prune(ctx context.Context, projectID, taskID, current string) {
+	if m.keep <= 0 {
+		return
+	}
+	dir := filepath.Join(m.baseDir, projectID, taskID)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	type candidate struct {
+		path string
+		mod  time.Time
+	}
+	candidates := make([]candidate, 0, len(entries))
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		if err := ensureWithin(m.baseDir, path); err != nil {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		candidates = append(candidates, candidate{path: path, mod: info.ModTime()})
+	}
+	remaining := len(candidates)
+	if remaining <= m.keep {
+		return
+	}
+	sort.Slice(candidates, func(i, j int) bool {
+		if candidates[i].mod.Equal(candidates[j].mod) {
+			return candidates[i].path < candidates[j].path
+		}
+		return candidates[i].mod.Before(candidates[j].mod)
+	})
+	for _, c := range candidates {
+		if remaining <= m.keep {
+			return
+		}
+		if filepath.Clean(c.path) == filepath.Clean(current) {
+			continue
+		}
+		if err := m.Cleanup(ctx, domain.Workspace{Path: c.path}); err == nil {
+			remaining--
+		}
+	}
 }
 
 // Cleanup removes a workspace directory if it is within the manager base.

@@ -132,6 +132,7 @@ Options:
   --max-parallel <n>       Max concurrent tasks (default 3)
   --resume                 Skip tasks already succeeded
   --workspace-base <dir>   Workspace root (default <plan-dir>/.harnfac/workspaces)
+  --keep-workspaces <n>    Workspaces to keep per project/task (default 10, 0 keeps all)
 
 Exit codes:
   0  All tasks succeeded
@@ -142,8 +143,9 @@ Exit codes:
 
 const approveHelp = `Usage:
   harnfac approve --plan <plan.json> --task <task-id> [--reject] [--by <name>]
+  harnfac approve --plan <plan.json> --list
 
-Approve or reject a task that is blocked by an approval gate.
+Approve or reject a task that is blocked by an approval gate, or list decisions.
 `
 
 func commandHelp(cmd string) (string, bool) {
@@ -643,7 +645,12 @@ func runOrchestrate(ctx context.Context, args []string, stdout, stderr io.Writer
 	maxParallel := fs.Int("max-parallel", 0, "max concurrent tasks")
 	resume := fs.Bool("resume", false, "skip tasks already succeeded")
 	wsBase := fs.String("workspace-base", "", "workspace root")
-	if err := fs.Parse(reorderArgs(args, map[string]bool{"plan": true, "project": true, "max-parallel": true, "workspace-base": true})); err != nil {
+	keepWorkspaces := fs.Int("keep-workspaces", workspace.DefaultKeep, "workspaces to keep per project/task (0 keeps all)")
+	if err := fs.Parse(reorderArgs(args, map[string]bool{"plan": true, "project": true, "max-parallel": true, "workspace-base": true, "keep-workspaces": true})); err != nil {
+		return 2
+	}
+	if *keepWorkspaces < 0 {
+		fmt.Fprintln(stderr, "--keep-workspaces must be >= 0")
 		return 2
 	}
 	if strings.TrimSpace(*plan) == "" {
@@ -675,7 +682,7 @@ func runOrchestrate(ctx context.Context, args []string, stdout, stderr io.Writer
 	if base == "" {
 		base = filepath.Join(filepath.Dir(planPath), ".harnfac", "workspaces")
 	}
-	s := scheduler.New(workspace.New(base), runtime.New(), base)
+	s := scheduler.New(workspace.NewWithRetention(base, *keepWorkspaces), runtime.New(), base)
 	report, err := s.Orchestrate(ctx, domain.OrchestrationRequest{
 		ProjectID:   projectID,
 		PlanPath:    planPath,
@@ -707,17 +714,31 @@ func runApprove(_ context.Context, args []string, stdout, stderr io.Writer) int 
 	plan := fs.String("plan", "", "orchestration plan JSON")
 	task := fs.String("task", "", "task id")
 	reject := fs.Bool("reject", false, "reject instead of approve")
+	list := fs.Bool("list", false, "list approval decisions")
 	by := fs.String("by", "human", "decider identity")
 	if err := fs.Parse(reorderArgs(args, map[string]bool{"plan": true, "task": true, "by": true})); err != nil {
 		return 2
 	}
-	if strings.TrimSpace(*plan) == "" || strings.TrimSpace(*task) == "" {
-		fmt.Fprintln(stderr, "approve requires --plan and --task")
+	if strings.TrimSpace(*plan) == "" {
+		fmt.Fprintln(stderr, "approve requires --plan")
 		return 2
 	}
 	planPath, err := filepath.Abs(*plan)
 	if err != nil {
 		fmt.Fprintln(stderr, err.Error())
+		return 2
+	}
+	if *list {
+		approvals, err := scheduler.ListApprovals(planPath)
+		if err != nil {
+			fmt.Fprintln(stderr, err.Error())
+			return ExitCode(err)
+		}
+		_ = json.NewEncoder(stdout).Encode(approvals)
+		return 0
+	}
+	if strings.TrimSpace(*task) == "" {
+		fmt.Fprintln(stderr, "approve requires --plan and --task (or --list)")
 		return 2
 	}
 	approval, err := scheduler.ResolveApproval(planPath, *task, !*reject, *by)

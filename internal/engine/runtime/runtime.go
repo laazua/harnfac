@@ -171,8 +171,24 @@ func writeStatus(runDir string, st domain.AgentRunStatus) error {
 	}
 	b = append(b, '\n')
 	path := filepath.Join(runDir, "status.json")
-	if err := os.WriteFile(path, b, 0o644); err != nil {
-		return domain.WrapError(domain.CodeIOFailure, "write run status", err).WithDetail("path", path)
+	tmp, err := os.CreateTemp(runDir, ".tmp-*")
+	if err != nil {
+		return domain.WrapError(domain.CodeIOFailure, "create temp status", err).WithDetail("path", path)
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.Write(b); err != nil {
+		tmp.Close()
+		return domain.WrapError(domain.CodeIOFailure, "write temp status", err).WithDetail("path", path)
+	}
+	if err := tmp.Close(); err != nil {
+		return domain.WrapError(domain.CodeIOFailure, "close temp status", err).WithDetail("path", path)
+	}
+	if err := os.Chmod(tmpName, 0o644); err != nil {
+		return domain.WrapError(domain.CodeIOFailure, "chmod temp status", err).WithDetail("path", path)
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		return domain.WrapError(domain.CodeIOFailure, "rename temp status", err).WithDetail("path", path)
 	}
 	return nil
 }

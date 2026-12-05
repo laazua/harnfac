@@ -104,3 +104,51 @@ func TestPrepareRejectsBaseMismatch(t *testing.T) {
 		t.Fatalf("unexpected code: %v", err)
 	}
 }
+
+func TestPreparePrunesOldWorkspaces(t *testing.T) {
+	base := t.TempDir()
+	m := NewWithRetention(base, 2)
+	var paths []string
+	for i := 0; i < 4; i++ {
+		ws, err := m.Prepare(context.Background(), domain.WorkspaceRequest{
+			ProjectID: "proj-1",
+			TaskID:    "task-1",
+			BaseDir:   base,
+		})
+		if err != nil {
+			t.Fatalf("Prepare %d: %v", i, err)
+		}
+		paths = append(paths, ws.Path)
+	}
+	dir := filepath.Dir(paths[0])
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("retained %d workspaces, want 2", len(entries))
+	}
+	if _, err := os.Stat(paths[len(paths)-1]); err != nil {
+		t.Fatalf("current workspace removed: %v", err)
+	}
+}
+
+func TestPrepareKeepZeroDisablesPruning(t *testing.T) {
+	base := t.TempDir()
+	m := NewWithRetention(base, 0)
+	var last domain.Workspace
+	for i := 0; i < 3; i++ {
+		ws, err := m.Prepare(context.Background(), domain.WorkspaceRequest{ProjectID: "proj-1", TaskID: "task-1", BaseDir: base})
+		if err != nil {
+			t.Fatal(err)
+		}
+		last = ws
+	}
+	entries, err := os.ReadDir(filepath.Dir(last.Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 3 {
+		t.Fatalf("retained %d workspaces, want 3", len(entries))
+	}
+}

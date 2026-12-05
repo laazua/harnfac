@@ -87,19 +87,21 @@ Export package manifest.
 Execute a runtime orchestration plan (DAG of local agent tasks).
 
 ```bash
-./harnfac orchestrate --plan plan.json [--project id] [--max-parallel n] [--resume] [--workspace-base dir]
+./harnfac orchestrate --plan plan.json [--project id] [--max-parallel n] [--resume] [--workspace-base dir] [--keep-workspaces n]
 ```
 
 - State is written to `<plan-dir>/.harnfac/state/` (`audit.jsonl`, `report.json`, `tasks/*.json`).
 - Default workspace root: `<plan-dir>/.harnfac/workspaces`.
+- `--keep-workspaces` keeps the newest N workspaces per project/task (default 10, `0` keeps all).
 - Blocked approvals return exit code `7`; failed tasks return `4`.
 
 ### approve
 
-Approve or reject a task blocked by an approval gate.
+Approve, reject, or list tasks blocked by an approval gate.
 
 ```bash
 ./harnfac approve --plan plan.json --task <task-id> [--reject] [--by name]
+./harnfac approve --plan plan.json --list
 ```
 
 After approval, rerun `orchestrate --plan plan.json --resume`.

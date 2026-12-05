@@ -237,6 +237,25 @@ batches:
       - PROJECT_STATE、HANDOFF、DECISIONS 已更新
     gate: G3
 
+  - id: B13
+    name: Runtime 加固
+    modules: [workspace-manager, scheduler-orchestrator, app]
+    teams: [team-runtime, team-integration]
+    parallel: false
+    entry:
+      - P2 已发布（v0.2.0-runtime）
+      - follow-up T-014-F-001/002、T-015-F-001、T-016-F-001
+    fixtures:
+      - internal/engine/workspace/manager_test.go
+      - internal/app/runtime_cli_test.go
+      - internal/app/runtime_crash_test.go
+    exit:
+      - workspace 按 project/task 保留上限，默认 10，0 关闭
+      - 审批可列出 pending/approved/rejected
+      - 状态文件原子写入；SIGKILL 后可 resume
+      - gofmt/vet/test/race 全绿
+    gate: G3
+
 circuit_breaker:
   no_quality_gain_rounds: 2
   max_fix_rounds: 3

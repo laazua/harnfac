@@ -1,0 +1,50 @@
+task_id: T-017
+module_id: workspace-manager
+contract_version: "1.0.0"
+batch: B13
+owner: team-runtime
+status: approved
+
+scope:
+  in:
+    - Manager 增加按 project/task 的 workspace 保留上限（默认 10，0 关闭）
+    - 新建 workspace 后清理最旧的超出项，绝不删除当前 workspace
+    - CLI `orchestrate --keep-workspaces <n>`
+    - 单元测试与 CLI 测试
+  out:
+    - 独立 gc 命令、跨项目配额、远端日志归档
+
+inputs:
+  - internal/engine/workspace
+  - internal/app/cli.go
+  - T-014-F-001
+
+outputs:
+  - internal/engine/workspace/manager.go
+  - internal/app/cli.go
+  - docs/artifacts/implementation/B13-hardening.md
+  - docs/artifacts/qa/T-017-qa.yaml
+
+success_criteria:
+  - 默认最多保留 10 个 workspace/project/task
+  - `--keep-workspaces 1` 时只留最新一个
+  - keep=0 不清理
+  - 清理失败不影响本次运行
+  - go test/race 通过
+
+failure_criteria:
+  - 删除当前 workspace 或越出 base
+  - 清理失败导致 orchestrate 失败
+
+verification:
+  commands: [gofmt -l ., "go vet ./...", "go test ./...", "go test -race ./..."]
+  evidence:
+    - docs/artifacts/implementation/B13-selfcheck.txt
+
+deliverables: [代码、测试、实现/QA 报告]
+
+risks:
+  - 目录 mtime 相同时候选顺序不确定，但当前 workspace 始终保留
+
+rollback:
+  - 恢复 workspace.Manager 与 --keep-workspaces flag

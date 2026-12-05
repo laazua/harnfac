@@ -1,0 +1,46 @@
+task_id: T-018
+module_id: scheduler-orchestrator
+contract_version: "1.0.0"
+batch: B13
+owner: team-runtime
+status: approved
+
+scope:
+  in:
+    - `scheduler.ListApprovals(planPath)` 读取 approvals.json
+    - CLI `approve --plan <plan> --list` 输出 JSON 数组
+    - help/USAGE 更新与测试
+  out:
+    - 交互式审批 UI、分页/过滤
+
+inputs:
+  - internal/engine/scheduler/approval.go
+  - internal/app/cli.go
+  - T-014-F-002 / T-015-F-001
+
+outputs:
+  - approval list 实现
+  - docs/artifacts/implementation/B13-hardening.md
+  - docs/artifacts/qa/T-018-qa.yaml
+
+success_criteria:
+  - 无审批时输出 `[]`
+  - 阻塞后列出 pending，批准后列出 approved
+  - 不影响既有 approve --task
+
+failure_criteria:
+  - list 修改审批状态
+  - 输出非法 JSON
+
+verification:
+  commands: [gofmt -l ., "go vet ./...", "go test ./...", "go test -race ./..."]
+  evidence:
+    - docs/artifacts/implementation/B13-selfcheck.txt
+
+deliverables: [代码、测试、实现/QA 报告]
+
+risks:
+  - approvals.json 仍为内部格式
+
+rollback:
+  - 移除 --list 分支

@@ -78,8 +78,8 @@ modules:
   - id: workspace-manager
     path: internal/engine/workspace
     team: team-runtime
-    responsibility: 管理 Agent 执行 worktree/目录隔离、工件路径与清理策略
-    owns: [worktree 生命周期, 执行目录布局, 路径隔离策略]
+    responsibility: 管理 Agent 执行 worktree/目录隔离、工件路径、清理与保留上限
+    owns: [worktree 生命周期, 执行目录布局, 路径隔离策略, workspace 保留上限]
     level: 6
     batch: B8
 

@@ -8,6 +8,21 @@ import (
 	"harnfac/internal/domain"
 )
 
+// ListApprovals returns the recorded approvals for a plan, including pending ones.
+func ListApprovals(planPath string) ([]domain.ApprovalRequest, error) {
+	if strings.TrimSpace(planPath) == "" {
+		return nil, domain.NewError(domain.CodeInvalidInput, "plan path is required")
+	}
+	approvals, err := loadApprovals(stateDirForPlan(planPath))
+	if err != nil {
+		return nil, err
+	}
+	if approvals == nil {
+		approvals = []domain.ApprovalRequest{}
+	}
+	return approvals, nil
+}
+
 // ResolveApproval records a human decision for a task's approval gate.
 func ResolveApproval(planPath, taskID string, approve bool, by string) (domain.ApprovalRequest, error) {
 	if strings.TrimSpace(planPath) == "" {
@@ -16,7 +31,7 @@ func ResolveApproval(planPath, taskID string, approve bool, by string) (domain.A
 	if strings.TrimSpace(taskID) == "" {
 		return domain.ApprovalRequest{}, domain.NewError(domain.CodeInvalidInput, "task id is required")
 	}
-	stateDir := filepath.Join(filepath.Dir(filepath.Clean(planPath)), ".harnfac", "state")
+	stateDir := stateDirForPlan(planPath)
 	approvals, err := loadApprovals(stateDir)
 	if err != nil {
 		return domain.ApprovalRequest{}, err
@@ -46,4 +61,8 @@ func ResolveApproval(planPath, taskID string, approve bool, by string) (domain.A
 		return approvals[i], nil
 	}
 	return domain.ApprovalRequest{}, domain.Errorf(domain.CodeInvalidInput, "no pending approval for task %q", taskID)
+}
+
+func stateDirForPlan(planPath string) string {
+	return filepath.Join(filepath.Dir(filepath.Clean(planPath)), ".harnfac", "state")
 }

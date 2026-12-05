@@ -1,0 +1,13 @@
+task_id: T-019
+reviewer_role: evaluator
+decision: approved
+reviewed_at: "2026-12-05"
+checks:
+  - requirement: 契约完整性
+    result: pass
+    note: 原子写与真实杀进程均有可验证断言。
+  - requirement: 可验证性
+    result: pass
+    note: 轮询 marker 而非固定 sleep。
+notes:
+  - 非 Linux 平台需在测试中跳过信号相关逻辑。

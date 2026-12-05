@@ -155,3 +155,20 @@
   - `go vet ./...`、`go test ./...`、`go test -race ./...`、`go build ./...` 全绿
 - 兼容性：`generate/validate/graph/export` 行为与 P1 一致；新增 `orchestrate`/`approve` 命令与退出码 0/4/6/7。
 - 后果：可进入发布/打标签流程；残留 follow-up 按 HANDOFF 清单后续处理，不阻塞本次发布。
+
+## ADR-019 P2.1 Runtime 加固发布批准
+
+- 状态：accepted
+- 日期：2026-12-05
+- 批准人：Human Approver（按“按推荐继续”授权执行 1→3 加固）
+- 背景：P2 发布后仍有三个中等 follow-up：workspace 无限累积、审批不可发现、崩溃恢复未做真实进程中断验证。
+- 决定：完成 B13 Runtime 加固并发布 `v0.2.1`。
+- 内容：
+  - workspace 按 project/task 保留最新 10 个（`--keep-workspaces`，0 关闭）。
+  - `approve --list` 列出 pending/approved/rejected。
+  - scheduler/runtime 状态文件 temp+rename 原子写；新增 SIGKILL→resume 集成测试。
+- 证据：
+  - `docs/artifacts/implementation/B13-hardening.md`
+  - `docs/artifacts/implementation/B13-selfcheck.txt`
+  - `docs/artifacts/qa/T-017-qa.yaml`、`T-018-qa.yaml`、`T-019-qa.yaml`
+- 后果：T-014-F-001/002、T-015-F-001、T-016-F-001 关闭；T-014-F-003、T-015-F-002、T-016-F-002 保留为非阻塞。

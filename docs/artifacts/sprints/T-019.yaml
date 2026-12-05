@@ -1,0 +1,49 @@
+task_id: T-019
+module_id: integration
+contract_version: "1.0.0"
+batch: B13
+owner: team-integration
+status: approved
+
+scope:
+  in:
+    - scheduler/approvals/report 与 runtime status 改为 temp+rename 原子写
+    - 真实 SIGKILL 集成测试：任务执行中杀进程，resume 后重跑
+    - 审计文件可读、无终态任务状态残留
+  out:
+    - fsync/掉电一致性、Windows 支持
+
+inputs:
+  - internal/engine/scheduler
+  - internal/engine/runtime
+  - internal/app
+  - T-016-F-001
+
+outputs:
+  - 原子写实现
+  - internal/app/runtime_crash_test.go
+  - docs/artifacts/implementation/B13-hardening.md
+  - docs/artifacts/qa/T-019-qa.yaml
+
+success_criteria:
+  - SIGKILL 后 resume 成功且任务重跑
+  - 状态文件无半写（temp+rename）
+  - 全量 race 通过
+
+failure_criteria:
+  - 崩溃后状态文件损坏
+  - 已完成任务被重复执行
+  - 测试依赖固定 sleep 导致 flaky
+
+verification:
+  commands: [gofmt -l ., "go vet ./...", "go test ./...", "go test -race ./..."]
+  evidence:
+    - docs/artifacts/implementation/B13-selfcheck.txt
+
+deliverables: [代码、测试、实现/QA 报告]
+
+risks:
+  - 子进程组清理依赖 Linux；测试跳过非 Linux 场景（当前 CI 为 Linux）
+
+rollback:
+  - 恢复 os.WriteFile 实现

@@ -348,7 +348,7 @@ modules:
       - 产物不含绝对路径、密钥、未替换占位符。
 
   - id: app
-    version: 1.1.0
+    version: 1.1.1
     status: approved
     path: internal/app
     team: team-integration
@@ -366,7 +366,7 @@ modules:
         description: Pipeline Port 实现
       - id: app.cli
         kind: api
-        description: generate、validate、graph、export、run/orchestrate 命令
+        description: generate、validate、graph、export、orchestrate、approve 命令
     consumes:
       - module: core-domain
         interface: domain.ports
@@ -424,16 +424,17 @@ modules:
       - 全量 go test ./... 通过。
 
   - id: workspace-manager
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     path: internal/engine/workspace
     team: team-runtime
     depends_on: [core-domain]
-    responsibility: 创建、复用、清理 Agent 执行 workspace/worktree，保证路径隔离和审计可追踪。
+    responsibility: 创建、复用、清理 Agent 执行 workspace/worktree，保证路径隔离和审计可追踪，并按保留上限清理旧 workspace。
     owns:
       - Workspace 请求与生命周期
       - worktree/目录隔离策略
       - 路径安全校验
+      - 按 project/task 的 workspace 保留上限
     provides:
       - id: workspace.manager
         kind: port

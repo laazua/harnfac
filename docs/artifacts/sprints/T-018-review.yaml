@@ -1,0 +1,10 @@
+task_id: T-018
+reviewer_role: evaluator
+decision: approved
+reviewed_at: "2026-12-05"
+checks:
+  - requirement: 契约完整性
+    result: pass
+  - requirement: 兼容性
+    result: pass
+    note: --task 路径不变，--list 为独立分支。

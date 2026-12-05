@@ -87,19 +87,21 @@ HARNFAC_LLM_MODEL=deepseek-chat \
 执行运行时编排计划（本地 Agent 任务的 DAG）。
 
 ```bash
-./harnfac orchestrate --plan plan.json [--project id] [--max-parallel n] [--resume] [--workspace-base dir]
+./harnfac orchestrate --plan plan.json [--project id] [--max-parallel n] [--resume] [--workspace-base dir] [--keep-workspaces n]
 ```
 
 - 状态写入 `<plan-dir>/.harnfac/state/`（`audit.jsonl`、`report.json`、`tasks/*.json`）。
 - 默认 workspace 根目录：`<plan-dir>/.harnfac/workspaces`。
+- `--keep-workspaces` 按 project/task 保留最新 N 个 workspace（默认 10，`0` 表示全部保留）。
 - 等待审批返回退出码 `7`；任务失败返回 `4`。
 
 ### approve
 
-批准或拒绝被审批门阻塞的任务。
+批准、拒绝或列出被审批门阻塞的任务。
 
 ```bash
 ./harnfac approve --plan plan.json --task <task-id> [--reject] [--by name]
+./harnfac approve --plan plan.json --list
 ```
 
 批准后重新执行 `orchestrate --plan plan.json --resume`。

@@ -546,8 +546,31 @@ func writeJSON(path string, v any) error {
 		return domain.WrapError(domain.CodeIOFailure, "marshal json", err)
 	}
 	b = append(b, '\n')
-	if err := os.WriteFile(path, b, 0o644); err != nil {
-		return domain.WrapError(domain.CodeIOFailure, "write json", err).WithDetail("path", path)
+	return writeFileAtomic(path, b)
+}
+
+// writeFileAtomic writes a temp file and renames it so a crash never leaves a
+// half-written state file.
+func writeFileAtomic(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return domain.WrapError(domain.CodeIOFailure, "create temp file", err).WithDetail("path", path)
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return domain.WrapError(domain.CodeIOFailure, "write temp file", err).WithDetail("path", path)
+	}
+	if err := tmp.Close(); err != nil {
+		return domain.WrapError(domain.CodeIOFailure, "close temp file", err).WithDetail("path", path)
+	}
+	if err := os.Chmod(tmpName, 0o644); err != nil {
+		return domain.WrapError(domain.CodeIOFailure, "chmod temp file", err).WithDetail("path", path)
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		return domain.WrapError(domain.CodeIOFailure, "rename temp file", err).WithDetail("path", path)
 	}
 	return nil
 }

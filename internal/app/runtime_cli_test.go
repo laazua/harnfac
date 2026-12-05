@@ -111,3 +111,64 @@ func TestCLIHelpOrchestrate(t *testing.T) {
 		t.Fatalf("help output: %s", stdout.String())
 	}
 }
+
+func TestCLIApproveList(t *testing.T) {
+	dir := t.TempDir()
+	planPath := writePlan(t, dir, domain.OrchestrationPlan{
+		ProjectID: "proj-1",
+		Tasks: []domain.OrchestrationTask{
+			{ID: "task-1", AgentID: "agent-1", ApprovalRequired: true, Command: []string{"true"}},
+		},
+	})
+	var stdout, stderr bytes.Buffer
+	if code := app.RunCLI(context.Background(), []string{"orchestrate", "--plan", planPath}, &stdout, &stderr); code != 7 {
+		t.Fatalf("blocked code=%d stderr=%s", code, stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := app.RunCLI(context.Background(), []string{"approve", "--plan", planPath, "--list"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("list code=%d stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"pending"`) || !strings.Contains(stdout.String(), "task-1") {
+		t.Fatalf("list output: %s", stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := app.RunCLI(context.Background(), []string{"approve", "--plan", planPath, "--task", "task-1"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("approve code=%d stderr=%s", code, stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := app.RunCLI(context.Background(), []string{"approve", "--plan", planPath, "--list"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("list code=%d stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"approved"`) {
+		t.Fatalf("list after approve: %s", stdout.String())
+	}
+}
+
+func TestCLIKeepWorkspaces(t *testing.T) {
+	dir := t.TempDir()
+	base := filepath.Join(dir, "ws")
+	planPath := writePlan(t, dir, domain.OrchestrationPlan{
+		ProjectID: "proj-1",
+		Tasks: []domain.OrchestrationTask{
+			{ID: "task-1", AgentID: "agent-1", Command: []string{"true"}},
+		},
+	})
+	for i := 0; i < 3; i++ {
+		var stdout, stderr bytes.Buffer
+		if code := app.RunCLI(context.Background(), []string{"orchestrate", "--plan", planPath, "--workspace-base", base, "--keep-workspaces", "1"}, &stdout, &stderr); code != 0 {
+			t.Fatalf("run %d code=%d stderr=%s", i, code, stderr.String())
+		}
+	}
+	entries, err := os.ReadDir(filepath.Join(base, "proj-1", "task-1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("retained %d workspaces, want 1", len(entries))
+	}
+}

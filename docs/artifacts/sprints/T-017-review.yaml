@@ -1,0 +1,13 @@
+task_id: T-017
+reviewer_role: evaluator
+decision: approved
+reviewed_at: "2026-12-05"
+checks:
+  - requirement: 契约完整性
+    result: pass
+    note: 保留上限、当前 workspace 保护、失败降级均可验证。
+  - requirement: 安全性
+    result: pass
+    note: 仍在 base 内并复用 Cleanup。
+notes:
+  - keep=0 语义为关闭清理，需在 help 写明。
