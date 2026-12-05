@@ -59,9 +59,14 @@ type WorkspaceManager interface {
 	Cleanup(ctx context.Context, ws Workspace) error
 }
 
-// AgentRuntime executes an agent run inside a prepared workspace.
+// AgentRuntime runs command-based agent tasks in a workspace.
 type AgentRuntime interface {
 	Run(ctx context.Context, req AgentRunRequest) (AgentRunStatus, error)
+}
+
+// AgentExecutor runs LLM prompt-based agent tasks in a workspace.
+type AgentExecutor interface {
+	Execute(ctx context.Context, req AgentRunRequest) (AgentRunStatus, error)
 }
 
 // SchedulerOrchestrator schedules and executes orchestration plans.

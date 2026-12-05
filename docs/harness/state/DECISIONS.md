@@ -190,3 +190,17 @@
   - `docs/artifacts/implementation/B14-selfcheck.txt`
   - `docs/artifacts/qa/T-020-qa.yaml`、`T-021-qa.yaml`、`T-022-qa.yaml`
 - 后果：T-014-F-003、T-015-F-002、T-016-F-002 关闭；B14 全量 race 通过。P3（真实 LLM Agent 接入）需新 CR/ADR。
+
+## ADR-021 P3 真实 LLM Agent 任务执行
+
+- 状态：accepted
+- 日期：2026-12-05
+- 批准人：Human Approver（CR-003）
+- 背景：v0.2.2 Runtime 只能执行 shell 命令，LLM 仅参与 Harness Package 生成；Agent 任务无法调用模型。
+- 决定：P3.0 引入受控 LLM 任务执行：
+  - OrchestrationTask 支持 `prompt` 模式（与 `command` 互斥），可配 `system_prompt`、`model`、`output_path`。
+  - 新增 `agent-executor` 模块，调用现有 `domain.LLM`，把响应写入 workspace，沿用超时/审批/重试/审计。
+  - CLI 复用 generate 的 LLM 配置；fixture 模式保证离线可测。
+  - 非目标：多轮工具调用、自动改代码、MCP、自主循环、成本预算。
+- 安全边界：密钥不落日志/状态/审计；错误不打印完整 prompt；LLM 网络访问需显式配置。
+- 后果：新增模块与契约、B15/B16 批次、AT-19+；不破坏 generate-only 与 command 模式。

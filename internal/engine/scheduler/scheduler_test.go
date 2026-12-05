@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"harnfac/internal/domain"
+	"harnfac/internal/engine/agentexec"
 	"harnfac/internal/engine/runtime"
 	"harnfac/internal/engine/workspace"
 )
@@ -283,5 +284,48 @@ func TestOrchestrateCanceledContext(t *testing.T) {
 	}
 	if len(report.Runs) != 1 || report.Runs[0].Status != domain.RunStatusCanceled {
 		t.Fatalf("runs=%+v", report.Runs)
+	}
+}
+
+type staticLLM struct{}
+
+func (staticLLM) Complete(context.Context, domain.LLMRequest) (domain.LLMResponse, error) {
+	return domain.LLMResponse{Content: "agent says hi", Model: "static"}, nil
+}
+
+func TestOrchestratePromptTask(t *testing.T) {
+	s, dir := newTestScheduler(t)
+	s.WithExecutor(agentexec.New(staticLLM{}))
+	plan := domain.OrchestrationPlan{
+		ProjectID: "proj-1",
+		Tasks: []domain.OrchestrationTask{{
+			ID: "task-1", AgentID: "agent-1", Prompt: "do work", OutputPath: "out.md",
+		}},
+	}
+	report, err := s.Orchestrate(context.Background(), domain.OrchestrationRequest{ProjectID: "proj-1", PlanPath: writePlan(t, dir, plan)})
+	if err != nil {
+		t.Fatalf("Orchestrate: %v", err)
+	}
+	if report.Status != domain.RunStatusSucceeded {
+		t.Fatalf("status=%q summary=%q", report.Status, report.Summary)
+	}
+	matches, err := filepath.Glob(filepath.Join(dir, "proj-1", "task-1", "*", "out.md"))
+	if err != nil || len(matches) != 1 {
+		t.Fatalf("output missing: %v %v", matches, err)
+	}
+}
+
+func TestOrchestratePromptWithoutExecutorFails(t *testing.T) {
+	s, dir := newTestScheduler(t)
+	plan := domain.OrchestrationPlan{
+		ProjectID: "proj-1",
+		Tasks:     []domain.OrchestrationTask{{ID: "task-1", AgentID: "agent-1", Prompt: "do work"}},
+	}
+	report, err := s.Orchestrate(context.Background(), domain.OrchestrationRequest{ProjectID: "proj-1", PlanPath: writePlan(t, dir, plan)})
+	if err != nil {
+		t.Fatalf("Orchestrate: %v", err)
+	}
+	if report.Status != domain.RunStatusFailed {
+		t.Fatalf("status=%q", report.Status)
 	}
 }

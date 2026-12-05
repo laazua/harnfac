@@ -29,6 +29,9 @@ func (r *Runner) Run(ctx context.Context, req domain.AgentRunRequest) (domain.Ag
 	if err := req.Validate(); err != nil {
 		return domain.AgentRunStatus{}, err
 	}
+	if len(req.Command) == 0 {
+		return domain.AgentRunStatus{}, domain.NewError(domain.CodeInvalidInput, "agent runtime requires command")
+	}
 	if req.ApprovalRequired {
 		return domain.AgentRunStatus{}, domain.NewError(domain.CodeApprovalRequired, "agent run requires approval")
 	}

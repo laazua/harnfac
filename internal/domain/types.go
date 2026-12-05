@@ -681,14 +681,20 @@ type Workspace struct {
 	CleanupPolicy string          `json:"cleanup_policy,omitempty"`
 }
 
-// AgentRunRequest asks the runtime to execute an agent in a workspace.
+// AgentRunRequest asks the runtime or LLM executor to run an agent task.
+// Command and Prompt are mutually exclusive.
 type AgentRunRequest struct {
 	RunID            string            `json:"run_id"`
 	TaskID           string            `json:"task_id"`
 	AgentID          string            `json:"agent_id"`
 	WorkspaceID      string            `json:"workspace_id"`
 	WorkspacePath    string            `json:"workspace_path"`
-	Command          []string          `json:"command"`
+	Command          []string          `json:"command,omitempty"`
+	Prompt           string            `json:"prompt,omitempty"`
+	SystemPrompt     string            `json:"system_prompt,omitempty"`
+	Model            string            `json:"model,omitempty"`
+	OutputPath       string            `json:"output_path,omitempty"`
+	MaxTokens        int               `json:"max_tokens,omitempty"`
 	Env              map[string]string `json:"env,omitempty"`
 	TimeoutSeconds   int               `json:"timeout_seconds,omitempty"`
 	ApprovalRequired bool              `json:"approval_required,omitempty"`
@@ -753,7 +759,11 @@ type OrchestrationTask struct {
 	ID               string   `json:"id"`
 	DependsOn        []string `json:"depends_on,omitempty"`
 	AgentID          string   `json:"agent_id"`
-	Command          []string `json:"command"`
+	Command          []string `json:"command,omitempty"`
+	Prompt           string   `json:"prompt,omitempty"`
+	SystemPrompt     string   `json:"system_prompt,omitempty"`
+	Model            string   `json:"model,omitempty"`
+	OutputPath       string   `json:"output_path,omitempty"`
 	ApprovalRequired bool     `json:"approval_required,omitempty"`
 	MaxAttempts      int      `json:"max_attempts,omitempty"`
 	TimeoutSeconds   int      `json:"timeout_seconds,omitempty"`

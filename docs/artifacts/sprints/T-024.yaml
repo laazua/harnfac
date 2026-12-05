@@ -1,0 +1,29 @@
+task_id: T-024
+module_id: app
+contract_version: "1.2.0"
+batch: B16
+owner: team-integration
+status: approved
+scope:
+  in:
+    - OrchestrationTask 支持 prompt/system_prompt/model/output_path，与 command 互斥
+    - scheduler 按任务类型分派 command/prompt
+    - orchestrate 复用 generate 的 LLM flags/env
+    - LLM 失败退出 5；超时 8、取消 9 保持
+    - CLI/调度测试与 USAGE 中英文更新
+  out:
+    - 多轮 Agent 循环、工具调用、自动改代码
+inputs: [internal/domain, internal/engine/scheduler, internal/app, CR-003]
+outputs: [domain/调度/CLI 代码与测试, docs/artifacts/implementation/P3.0-agent-execution.md, docs/artifacts/qa/T-024-qa.yaml]
+success_criteria:
+  - fixture 模式下 prompt 任务端到端成功并生成输出文件
+  - command 任务与 generate-only 行为不回归
+  - 无 executor 时 prompt 任务明确失败
+  - 全量 go test/race 通过
+failure_criteria: [prompt/command 同时接受, prompt 任务静默跳过, 密钥出现在日志]
+verification:
+  commands: [gofmt -l ., "go vet ./...", "go test ./...", "go test -race ./..."]
+  evidence: [docs/artifacts/implementation/P3-selfcheck.txt]
+deliverables: [代码、测试、文档]
+risks: [prompt 任务依赖外部 LLM 质量]
+rollback: [plan 中只允许 command，移除 prompt flags]

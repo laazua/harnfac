@@ -274,6 +274,43 @@ batches:
       - gofmt/vet/test/race 全绿
     gate: G3
 
+  - id: B15
+    name: LLM Agent Executor
+    modules: [agent-executor]
+    teams: [team-runtime]
+    parallel: false
+    entry:
+      - B14 已发布（v0.2.2）
+      - CR-003/ADR-021 批准
+      - domain.AgentExecutor/LLM Port 就绪
+    fixtures:
+      - internal/engine/agentexec/executor_test.go
+    exit:
+      - prompt 任务调用 LLM 并写入 workspace
+      - 失败/超时/取消映射为 run status
+      - 日志不含完整 prompt/密钥
+      - output_path 越界被拒绝
+      - gofmt/vet/test/race 全绿
+    gate: G1
+
+  - id: B16
+    name: Prompt 任务 CLI 与验收
+    modules: [app, integration]
+    teams: [team-integration]
+    parallel: false
+    entry:
+      - B15 通过
+      - app/scheduler 契约扩展 approved
+    fixtures:
+      - internal/app/runtime_cli_test.go
+      - testdata/fixtures（fixture LLM 模式）
+    exit:
+      - orchestrate 复用 LLM 配置，fixture 离线可测
+      - prompt 任务端到端成功，输出文件可验证
+      - command 模式与 generate-only 回归通过
+      - 全量 race 通过
+    gate: G3
+
 circuit_breaker:
   no_quality_gain_rounds: 2
   max_fix_rounds: 3

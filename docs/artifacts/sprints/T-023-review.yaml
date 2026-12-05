@@ -1,0 +1,13 @@
+task_id: T-023
+reviewer_role: evaluator
+decision: approved
+reviewed_at: "2026-12-05"
+checks:
+  - requirement: 契约完整性
+    result: pass
+  - requirement: 失败模式
+    result: pass
+    note: 失败/超时/取消均映射为显式 run status，不吞错。
+  - requirement: 安全边界
+    result: pass
+    note: 错误信息对 prompt 做 redaction，输出路径限制在 workspace。

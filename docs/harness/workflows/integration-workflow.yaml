@@ -26,6 +26,10 @@ merge_order:
   - B10 scheduler-orchestrator
   - B11 app (runtime extension)
   - B12 integration (runtime acceptance)
+  - B13 workspace-manager, scheduler-orchestrator, app (hardening)
+  - B14 scheduler-orchestrator, app (finishing)
+  - B15 agent-executor
+  - B16 app, integration (prompt tasks)
 
 compatibility_checks:
   - 所有模块仍能通过 core-domain Port 编译

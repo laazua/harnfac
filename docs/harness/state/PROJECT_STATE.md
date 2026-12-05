@@ -6,10 +6,10 @@
 
 ```yaml
 project: harnfac
-phase: P2-runtime-development
+phase: P3-agent-execution
 status: accepted
-current_batch: B14
-current_task: T-022-durability
+current_batch: B16
+current_task: T-024-prompt-cli
 quality_score: 92
 last_release: P2.2-runtime-finishing (2026-12-05, v0.2.2)
 last_updated: "2026-12-05"
@@ -34,6 +34,8 @@ last_updated: "2026-12-05"
 | B12 | integration (runtime acceptance) | accepted | G3 |
 | B13 | runtime hardening | accepted | G3 |
 | B14 | runtime finishing | accepted | G3 |
+| B15 | agent-executor | accepted | G1 |
+| B16 | prompt CLI & integration | accepted | G3 |
 
 ## Tasks
 
@@ -61,15 +63,16 @@ last_updated: "2026-12-05"
 | T-020 | plan-lock | B14 | accepted | team-runtime | docs/artifacts/qa/T-020-qa.yaml |
 | T-021 | exit-codes | B14 | accepted | team-integration | docs/artifacts/qa/T-021-qa.yaml |
 | T-022 | durability | B14 | accepted | team-integration | docs/artifacts/qa/T-022-qa.yaml |
+| T-023 | agent-executor | B15 | accepted | team-runtime | docs/artifacts/qa/T-023-qa.yaml |
+| T-024 | prompt-cli | B16 | accepted | team-integration | docs/artifacts/qa/T-024-qa.yaml |
 
 ## Current Work
 
 - P2、B13、B14 均已发布（`v0.2.0-runtime`、`v0.2.1`、`v0.2.2`）。
-- B14 收尾加固 accepted：
-  - T-020 单 plan 跨进程 flock；冲突退出 2。
-  - T-021 退出码细分：失败 4、超时 8、取消 9；取消仍输出 report。
-  - T-022 状态/审计 fsync；并发测试改为上下界断言，去掉耗时 flaky。
-- 证据：`docs/artifacts/implementation/B14-hardening.md`、`B14-selfcheck.txt`、`docs/artifacts/qa/T-020~022-qa.yaml`。
+- P3.0（CR-003 / ADR-021）已实现并 QA 通过，B15/B16 accepted，待发布：
+  - T-023 `agent-executor`：单轮 prompt → LLM → workspace 输出，失败/超时/取消映射。
+  - T-024 prompt 任务接入调度与 CLI：command/prompt 互斥，复用 LLM flags，失败退出 5。
+- 证据：`docs/artifacts/implementation/P3.0-agent-execution.md`、`P3-selfcheck.txt`、`docs/artifacts/qa/T-023~024-qa.yaml`。
 
 ## Blockers
 
@@ -77,9 +80,9 @@ last_updated: "2026-12-05"
 
 ## Next Action
 
-1. 收尾记录：ADR-020、README/HANDOFF 已同步 `v0.2.2`。
-2. P3 方向：真实 LLM Agent 接入（需新 CR/ADR）。
-3. 可选：更细的任务级退出码、跨主机调度评估。
+1. Human 批准后发布 `v0.3.0`（提交 + tag + 推送）。
+2. 真实 provider 的 prompt 任务 smoke（需密钥，本地执行，不落盘）。
+3. P4 候选：多轮工具调用/受控改代码、成本预算、跨主机调度。
 
 ## Update Rule
 

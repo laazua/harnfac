@@ -87,7 +87,8 @@ HARNFAC_LLM_MODEL=deepseek-chat \
 执行运行时编排计划（本地 Agent 任务的 DAG）。
 
 ```bash
-./harnfac orchestrate --plan plan.json [--project id] [--max-parallel n] [--resume] [--workspace-base dir] [--keep-workspaces n]
+./harnfac orchestrate --plan plan.json [--project id] [--max-parallel n] [--resume] [--workspace-base dir] [--keep-workspaces n] \
+  [--llm-fixture files | --llm-provider name [--llm-model name] [--llm-base-url url] [--llm-api-key key]]
 ```
 
 - 状态写入 `<plan-dir>/.harnfac/state/`（`audit.jsonl`、`report.json`、`tasks/*.json`）。
@@ -95,6 +96,23 @@ HARNFAC_LLM_MODEL=deepseek-chat \
 - 默认 workspace 根目录：`<plan-dir>/.harnfac/workspaces`。
 - `--keep-workspaces` 按 project/task 保留最新 N 个 workspace（默认 10，`0` 表示全部保留）。
 - 等待审批返回退出码 `7`；任务失败返回 `4`。
+
+任务二选一：执行 `command` 或调用 LLM 的 `prompt`（不可同时提供）。prompt 任务单轮调用模型，
+把响应写入 `output_path`（默认 `agent-output.md`）：
+
+```json
+{"project_id":"proj","tasks":[
+  {"id":"t1","agent_id":"a1","prompt":"总结这个仓库","output_path":"notes/summary.md"}
+]}
+```
+
+```bash
+./harnfac orchestrate --plan plan.json --llm-fixture reply.md
+./harnfac orchestrate --plan plan.json --llm-provider deepseek --llm-api-key "$HARNFAC_LLM_API_KEY"
+```
+
+prompt 任务是单轮的：不调用工具、不自动改代码；API key 不会写入状态、日志或审计。
+LLM 调用失败返回退出码 `5`。
 
 ### approve
 
@@ -152,6 +170,6 @@ HARNFAC_LLM_FIXTURE="testdata/llm/pipeline-req.json,testdata/llm/pipeline-arch.j
 
 - 生成在固定 fixture 下可复现；真实质量依赖所配置的 LLM。
 - Runtime 为本地单进程（process + worktree）+ filesystem 状态，不支持分布式调度。
-- workspace 与运行日志默认保留用于审计，尚未自动清理。
+- workspace 默认按 project/task 只保留最新 10 个（可用 `--keep-workspaces` 调整）。
 - `validate` 做 package/draft 检查，不是从任意包格式重建完整 draft 的全量重验。
 - 残留 low/medium findings 见 `docs/harness/state/HANDOFF.md`。

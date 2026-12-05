@@ -396,10 +396,18 @@ entities:
       agent_id: {type: id, required: true}
       workspace_id: {type: id, required: true}
       workspace_path: {type: string, required: true}
-      command: {type: "[]string", required: true, min_items: 1}
+      command: {type: "[]string", required: false, min_items: 1}
+      prompt: {type: string, required: false}
+      system_prompt: {type: string, required: false}
+      model: {type: string, required: false}
+      output_path: {type: string, required: false}
+      max_tokens: {type: integer, required: false, min: 0}
       env: {type: "map[string]string", required: false}
       timeout_seconds: {type: integer, required: false, default: 3600, min: 1}
       approval_required: {type: boolean, required: false, default: false}
+    invariants:
+      - command 与 prompt 互斥，且必须提供一个
+      - output_path 必须是 workspace 相对路径，不得越界
 
   AgentRunStatus:
     fields:
@@ -455,10 +463,16 @@ entities:
       id: {type: id, required: true}
       depends_on: {type: "[]id", required: false}
       agent_id: {type: id, required: true}
-      command: {type: "[]string", required: true, min_items: 1}
+      command: {type: "[]string", required: false, min_items: 1}
+      prompt: {type: string, required: false}
+      system_prompt: {type: string, required: false}
+      model: {type: string, required: false}
+      output_path: {type: string, required: false, default: "agent-output.md"}
       approval_required: {type: boolean, required: false, default: false}
       max_attempts: {type: integer, required: false, default: 1, min: 1}
       timeout_seconds: {type: integer, required: false, default: 3600, min: 1}
+    invariants:
+      - command 与 prompt 互斥，且必须提供一个
 
   OrchestrationPlan:
     fields:
@@ -502,6 +516,9 @@ go_ports:
   AgentRuntime:
     package: internal/domain
     method: "Run(ctx context.Context, req AgentRunRequest) (AgentRunStatus, error)"
+  AgentExecutor:
+    package: internal/domain
+    method: "Execute(ctx context.Context, req AgentRunRequest) (AgentRunStatus, error)"
   SchedulerOrchestrator:
     package: internal/domain
     method: "Orchestrate(ctx context.Context, req OrchestrationRequest) (OrchestrationReport, error)"

@@ -1190,18 +1190,45 @@ func (r AgentRunRequest) Validate() error {
 	if cleanedWS == ".." || strings.HasPrefix(cleanedWS, "../") {
 		return invalidf("agent_run_request.workspace_path %q escapes root", r.WorkspacePath)
 	}
-	if len(r.Command) == 0 {
-		return invalidf("agent_run_request.command must not be empty")
+	if len(r.Command) == 0 && strings.TrimSpace(r.Prompt) == "" {
+		return invalidf("agent_run_request requires command or prompt")
+	}
+	if len(r.Command) > 0 && strings.TrimSpace(r.Prompt) != "" {
+		return invalidf("agent_run_request command and prompt are mutually exclusive")
 	}
 	for i, arg := range r.Command {
 		if strings.TrimSpace(arg) == "" {
 			return invalidf("agent_run_request.command[%d] must not be empty", i)
 		}
 	}
+	if problem := taskOutputPathProblem(r.OutputPath); problem != "" {
+		return invalidf("agent_run_request.output_path %q %s", r.OutputPath, problem)
+	}
+	if r.MaxTokens < 0 {
+		return invalidf("agent_run_request.max_tokens must be >= 0")
+	}
 	if r.TimeoutSeconds < 0 {
 		return invalidf("agent_run_request.timeout_seconds must be >= 0")
 	}
 	return nil
+}
+
+// taskOutputPathProblem returns why an optional workspace-relative path is unsafe.
+func taskOutputPathProblem(p string) string {
+	if strings.TrimSpace(p) == "" {
+		return ""
+	}
+	if strings.ContainsRune(p, '\\') {
+		return "must use forward slashes"
+	}
+	if path.IsAbs(p) {
+		return "must be relative"
+	}
+	cleaned := path.Clean(p)
+	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") {
+		return "escapes workspace"
+	}
+	return ""
 }
 
 // Validate checks an agent run status.
@@ -1337,13 +1364,19 @@ func (t OrchestrationTask) Validate() error {
 	if err := requireID("orchestration_task.agent_id", t.AgentID); err != nil {
 		return err
 	}
-	if len(t.Command) == 0 {
-		return contractf("orchestration_task %q command must not be empty", t.ID)
+	if len(t.Command) == 0 && strings.TrimSpace(t.Prompt) == "" {
+		return contractf("orchestration_task %q requires command or prompt", t.ID)
+	}
+	if len(t.Command) > 0 && strings.TrimSpace(t.Prompt) != "" {
+		return contractf("orchestration_task %q command and prompt are mutually exclusive", t.ID)
 	}
 	for i, arg := range t.Command {
 		if strings.TrimSpace(arg) == "" {
 			return contractf("orchestration_task %q command[%d] must not be empty", t.ID, i)
 		}
+	}
+	if problem := taskOutputPathProblem(t.OutputPath); problem != "" {
+		return contractf("orchestration_task %q output_path %q %s", t.ID, t.OutputPath, problem)
 	}
 	if t.MaxAttempts < 0 {
 		return contractf("orchestration_task %q max_attempts must be >= 0", t.ID)

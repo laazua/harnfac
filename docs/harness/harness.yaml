@@ -104,16 +104,22 @@ modules:
     depends_on: [core-domain, workspace-manager]
     contract: contracts/module-contracts.yaml#agent-runtime
 
+  - id: agent-executor
+    path: internal/engine/agentexec
+    team: team-runtime
+    depends_on: [core-domain]
+    contract: contracts/module-contracts.yaml#agent-executor
+
   - id: scheduler-orchestrator
     path: internal/engine/scheduler
     team: team-runtime
-    depends_on: [core-domain, agent-runtime, workspace-manager, dependency-engine, validation-engine]
+    depends_on: [core-domain, agent-runtime, agent-executor, workspace-manager, dependency-engine, validation-engine]
     contract: contracts/module-contracts.yaml#scheduler-orchestrator
 
   - id: app
     path: internal/app
     team: team-integration
-    depends_on: [core-domain, requirement-engine, architecture-engine, module-engine, contract-engine, dependency-engine, agent-designer, validation-engine, generator-engine, workspace-manager, agent-runtime, scheduler-orchestrator]
+    depends_on: [core-domain, requirement-engine, architecture-engine, module-engine, contract-engine, dependency-engine, agent-designer, validation-engine, generator-engine, workspace-manager, agent-runtime, agent-executor, scheduler-orchestrator]
     contract: contracts/module-contracts.yaml#app
 
 references:

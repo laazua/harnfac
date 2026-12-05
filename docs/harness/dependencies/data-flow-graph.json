@@ -212,6 +212,26 @@
       "delivery": "sync",
       "schema": "OrchestrationReport",
       "reliability": "审计日志 append-only；报告包含可追踪 run_id/task_id"
+    },
+    {
+      "id": "DF-22",
+      "from_module": "scheduler-orchestrator",
+      "to_module": "agent-executor",
+      "artifact": "AgentRunRequest(prompt)",
+      "protocol": "in-process Go call",
+      "delivery": "sync",
+      "schema": "AgentRunRequest",
+      "reliability": "单轮超时/取消；输出写入 workspace，不记录完整 prompt"
+    },
+    {
+      "id": "DF-23",
+      "from_module": "agent-executor",
+      "to_module": "scheduler-orchestrator",
+      "artifact": "AgentRunStatus",
+      "protocol": "in-process return + filesystem state",
+      "delivery": "sync",
+      "schema": "AgentRunStatus",
+      "reliability": "失败/超时/取消映射为稳定状态码并落盘"
     }
   ]
 }

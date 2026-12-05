@@ -12,7 +12,7 @@
 
 **MVP 范围**：只生成 Harness，不调度 Agent 执行。见 `state/DECISIONS.md` 的 ADR-002。
 
-**非目标（MVP）**：Agent Runtime、Workspace Manager、Git 自动合并、CI/CD 自动修复、数据库持久化、Web UI。
+**非目标（当前）**：多轮工具调用的自主 Agent、自动改代码/自动合并、分布式调度、数据库持久化、Web UI。
 
 ## 2. 目录即协议
 
@@ -90,4 +90,4 @@ Agent 是可替换的执行资源；模块契约、任务状态和项目架构�
 
 ## 8. 当前状态
 
-P1 generate-only MVP 已发布（B0-B7 全部 accepted，G3 通过），标签 `v0.1.0-mvp`。P2 Full Orchestrator（Agent Runtime/调度，Filesystem 状态，Local process+worktree）已完成 B8-B12 并通过 G3 Runtime 验收（AT-15~AT-18），发布为 `v0.2.0-runtime`。B13 加固（workspace 保留上限、审批列表、原子写 + 真实 SIGKILL 恢复）已发布为 `v0.2.1`；B14 收尾（跨进程锁、退出码 8/9、fsync）已发布为 `v0.2.2`。见 `state/PROJECT_STATE.md` 与 `state/HANDOFF.md`。
+P1 generate-only MVP 已发布（B0-B7 全部 accepted，G3 通过），标签 `v0.1.0-mvp`。P2 Full Orchestrator（Agent Runtime/调度，Filesystem 状态，Local process+worktree）已完成 B8-B12 并通过 G3 Runtime 验收（AT-15~AT-18），发布为 `v0.2.0-runtime`。B13 加固（workspace 保留上限、审批列表、原子写 + 真实 SIGKILL 恢复）已发布为 `v0.2.1`；B14 收尾（跨进程锁、退出码 8/9、fsync）已发布为 `v0.2.2`。P3.0（CR-003 / ADR-021）新增单轮 prompt 任务执行（`agent-executor`，B15/B16 accepted，待发布）。见 `state/PROJECT_STATE.md` 与 `state/HANDOFF.md`。

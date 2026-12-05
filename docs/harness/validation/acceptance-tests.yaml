@@ -191,6 +191,46 @@ tests:
       - 行为与 P1 基线兼容
       - 既有验收用例 AT-01~AT-14 不回归
 
+  - id: AT-19
+    priority: critical
+    title: Prompt 任务执行成功
+    given: 一个 prompt 任务与可用的 fixture LLM
+    when: 执行 orchestrate
+    then:
+      - 任务状态为 succeeded
+      - LLM 响应写入 output_path（默认 agent-output.md）
+      - 输出位于该任务 workspace 内
+
+  - id: AT-20
+    priority: high
+    title: Prompt 任务失败与超时
+    given: 一个 prompt 任务，LLM 返回错误或超过 timeout_seconds
+    when: 执行 orchestrate
+    then:
+      - 错误映射为 failed/llm_failure，CLI 退出 5
+      - 超时映射为 timed_out，CLI 退出 8
+      - 取消映射为 canceled，CLI 退出 9
+
+  - id: AT-21
+    priority: high
+    title: Prompt 任务安全边界
+    given: 一个包含敏感 prompt 的任务
+    when: 执行并检查状态、日志、审计
+    then:
+      - 不记录 API key
+      - 不记录完整 prompt（仅长度/脱敏后的错误）
+      - 绝对路径或 `..` 的 output_path 被拒绝
+
+  - id: AT-22
+    priority: high
+    title: Command 模式与 generate-only 回归
+    given: 既有 command plan 与 P1 fixtures
+    when: 执行 orchestrate 与 generate/validate/graph
+    then:
+      - command 任务与既有退出码不变
+      - 纯 command plan 不需要 LLM 配置
+      - AT-01~AT-18 不回归
+
 report:
   required:
     - test_id

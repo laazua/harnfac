@@ -87,7 +87,8 @@ Export package manifest.
 Execute a runtime orchestration plan (DAG of local agent tasks).
 
 ```bash
-./harnfac orchestrate --plan plan.json [--project id] [--max-parallel n] [--resume] [--workspace-base dir] [--keep-workspaces n]
+./harnfac orchestrate --plan plan.json [--project id] [--max-parallel n] [--resume] [--workspace-base dir] [--keep-workspaces n] \
+  [--llm-fixture files | --llm-provider name [--llm-model name] [--llm-base-url url] [--llm-api-key key]]
 ```
 
 - State is written to `<plan-dir>/.harnfac/state/` (`audit.jsonl`, `report.json`, `tasks/*.json`).
@@ -95,6 +96,23 @@ Execute a runtime orchestration plan (DAG of local agent tasks).
 - Default workspace root: `<plan-dir>/.harnfac/workspaces`.
 - `--keep-workspaces` keeps the newest N workspaces per project/task (default 10, `0` keeps all).
 - Blocked approvals return exit code `7`; failed tasks return `4`.
+
+A task runs either a `command` or an LLM `prompt` (never both). Prompt tasks call the
+configured LLM once and write the response to `output_path` (default `agent-output.md`):
+
+```json
+{"project_id":"proj","tasks":[
+  {"id":"t1","agent_id":"a1","prompt":"Summarize the repo","output_path":"notes/summary.md"}
+]}
+```
+
+```bash
+./harnfac orchestrate --plan plan.json --llm-fixture reply.md
+./harnfac orchestrate --plan plan.json --llm-provider deepseek --llm-api-key "$HARNFAC_LLM_API_KEY"
+```
+
+Prompt runs are single-turn: no tool calls, no automatic code edits, and the API key is never
+written to state, logs, or audit. A failed LLM call returns exit code `5`.
 
 ### approve
 
@@ -152,6 +170,6 @@ The generated package includes:
 
 - Generation is deterministic given fixtures; real quality depends on the configured LLM.
 - Runtime is local single-process (process + worktree) with filesystem state; no distributed scheduling.
-- Workspaces and run logs are kept for audit and are not automatically cleaned up yet.
+- Workspaces are pruned to the newest 10 per project/task by default (`--keep-workspaces` changes it).
 - `validate` performs package/draft checks; it is not a full draft reconstruction from arbitrary package formats.
 - See `docs/harness/state/HANDOFF.md` for residual low/medium findings.

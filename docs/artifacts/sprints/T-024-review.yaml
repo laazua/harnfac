@@ -1,0 +1,13 @@
+task_id: T-024
+reviewer_role: evaluator
+decision: approved
+reviewed_at: "2026-12-05"
+checks:
+  - requirement: 契约完整性
+    result: pass
+  - requirement: 兼容性
+    result: pass
+    note: command 模式与 generate-only 既有退出码不变；仅新增 5 的 LLM 任务映射。
+  - requirement: 可验证性
+    result: pass
+    note: fixture 模式离线端到端测试。

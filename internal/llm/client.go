@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"harnfac/internal/domain"
@@ -137,6 +138,7 @@ func (f *Fixture) Complete(_ context.Context, _ domain.LLMRequest) (domain.LLMRe
 // Sequence returns responses in order; last response repeats if exhausted.
 type Sequence struct {
 	Responses []string
+	mu        sync.Mutex
 	i         int
 }
 
@@ -145,6 +147,8 @@ func (s *Sequence) Complete(_ context.Context, _ domain.LLMRequest) (domain.LLMR
 	if s == nil || len(s.Responses) == 0 {
 		return domain.LLMResponse{}, domain.NewError(domain.CodeInvalidInput, "llm sequence is empty")
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	idx := s.i
 	if idx >= len(s.Responses) {
 		idx = len(s.Responses) - 1

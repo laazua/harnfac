@@ -1,0 +1,48 @@
+cr_id: CR-003
+title: P3 范围：接入真实 LLM Agent 任务执行
+status: accepted
+requested_by: Human request (session, "继续下一步")
+created_at: "2026-12-05"
+approval:
+  authority: human
+  status: approved
+  approved_at: "2026-12-05"
+  note: Human 在会话中确认 P3.0 最小范围（单轮 prompt 任务 + agent-executor + fixture 可离线测试）。
+
+problem: |
+  当前 Runtime 只执行 plan 中的 shell 命令（AgentRunRequest.command），LLM 仅用于生成 Harness Package。
+  AgentID 只是标签，任务本身不调用模型，无法完成"理解目标→产出内容/改动"的 Agent 工作。
+  需要在不破坏 v0.2.2 行为与安全边界的前提下，引入受控的 LLM 任务执行。
+
+change: |
+  提议 P3.0 最小范围（可在批准时调整）：
+  - OrchestrationTask 增加 prompt 模式：prompt（必填之一）、system_prompt、model、output_path（默认 agent-output.md）。
+    command 与 prompt 互斥，二者必须且只能有一个。
+  - 新增 `agent-executor` engine：实现 LLMTaskExecutor Port，调用现有 domain.LLM（OpenAI-compatible / fixture），
+    将响应写入 workspace 的 output_path，并写 run 日志与状态。
+  - scheduler 按 task.mode 分派 command（现有 agent-runtime）或 prompt（agent-executor）。
+  - CLI orchestrate 复用 generate 的 LLM 配置 flags/env；fixture 模式必须可离线测试。
+  - 超时、审批门、重试、锁、审计、退出码沿用现有语义。
+  - 明确非目标：多轮工具调用、自动改代码、MCP、自主循环、成本预算控制。
+
+impact:
+  - docs/harness/state/DECISIONS.md: ADR-021（proposed）
+  - docs/harness/contracts/global-schema.yaml: OrchestrationTask/模式、LLM 执行实体
+  - docs/harness/contracts/module-contracts.yaml: 新增 agent-executor，scheduler/app 契约扩展
+  - docs/harness/architecture/*: 新模块与依赖边
+  - docs/harness/dependencies/*: B15/B16 批次、DAG、数据流
+  - docs/harness/agents/tool-permissions.yaml: LLM 网络/密钥权限边界
+  - docs/harness/validation/*: AT-19+（prompt 成功、失败、超时、fixture、密钥不落盘）
+  - internal/domain + internal/engine/agentexec + scheduler/app 代码与测试
+  - docs/USAGE*: prompt 模式与 LLM 配置说明
+
+verification:
+  - CR/ADR 批准后才修改契约与实现
+  - fixture 模式离线测试：prompt 成功、LLM 失败、超时、审批阻塞
+  - 密钥不出现在日志/状态/审计；错误信息不含完整 prompt
+  - generate-only 与 command 模式回归不破坏
+  - G1/G2/G3：gofmt/go vet/go test/go test -race 全绿
+
+rollback: |
+  未批准则保持 v0.2.2 行为不变。批准后如需回退，移除 prompt 模式与 agent-executor；
+  既有 command 模式、状态文件与 CLI 退出码保持兼容。

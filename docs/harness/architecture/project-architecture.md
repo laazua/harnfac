@@ -70,6 +70,7 @@ GoalInput
 | `generator-engine` | 草稿 + 报告 → 标准化 Harness Package | 重新设计架构 |
 | `workspace-manager` | worktree/目录隔离、路径安全、清理 | 业务调度 |
 | `agent-runtime` | 本地 Agent 进程启动/监控/取消/日志 | 调度策略 |
+| `agent-executor` | 单轮 prompt 任务：调用 LLM、写 workspace 输出、脱敏 | 多轮工具调用/改代码 |
 | `scheduler-orchestrator` | DAG 调度、队列、重试熔断、审批、恢复、审计 | 具体 Agent 实现 |
 | `app` | CLI 装配、配置、错误映射 | 业务规则 |
 
@@ -91,6 +92,7 @@ harnfac/
 │   │   ├── generator/
 │   │   ├── workspace/           # workspace-manager
 │   │   ├── runtime/             # agent-runtime
+│   │   ├── agentexec/           # agent-executor
 │   │   └── scheduler/           # scheduler-orchestrator
 │   ├── app/                     # Pipeline、CLI、Runtime 装配
 │   └── llm/                     # LLM Port 的适配器

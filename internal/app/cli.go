@@ -12,6 +12,7 @@ import (
 
 	"harnfac/internal/domain"
 	"harnfac/internal/engine/agent"
+	"harnfac/internal/engine/agentexec"
 	"harnfac/internal/engine/architecture"
 	"harnfac/internal/engine/contract"
 	"harnfac/internal/engine/dependency"
@@ -133,6 +134,11 @@ Options:
   --resume                 Skip tasks already succeeded
   --workspace-base <dir>   Workspace root (default <plan-dir>/.harnfac/workspaces)
   --keep-workspaces <n>    Workspaces to keep per project/task (default 10, 0 keeps all)
+  --llm-fixture <files>    Comma-separated fixture responses (offline prompt mode)
+  --llm-provider <name>    LLM provider preset
+  --llm-base-url <url>     OpenAI-compatible base URL
+  --llm-api-key <key>      LLM API key
+  --llm-model <name>       LLM model
 
 Exit codes:
   0  All tasks succeeded
@@ -649,7 +655,15 @@ func runOrchestrate(ctx context.Context, args []string, stdout, stderr io.Writer
 	resume := fs.Bool("resume", false, "skip tasks already succeeded")
 	wsBase := fs.String("workspace-base", "", "workspace root")
 	keepWorkspaces := fs.Int("keep-workspaces", workspace.DefaultKeep, "workspaces to keep per project/task (0 keeps all)")
-	if err := fs.Parse(reorderArgs(args, map[string]bool{"plan": true, "project": true, "max-parallel": true, "workspace-base": true, "keep-workspaces": true})); err != nil {
+	fixture := fs.String("llm-fixture", os.Getenv("HARNFAC_LLM_FIXTURE"), "comma-separated LLM fixture files")
+	provider := fs.String("llm-provider", os.Getenv("HARNFAC_LLM_PROVIDER"), "LLM provider preset")
+	baseURL := fs.String("llm-base-url", os.Getenv("HARNFAC_LLM_BASE_URL"), "OpenAI-compatible base URL")
+	apiKey := fs.String("llm-api-key", os.Getenv("HARNFAC_LLM_API_KEY"), "LLM API key")
+	model := fs.String("llm-model", os.Getenv("HARNFAC_LLM_MODEL"), "LLM model")
+	if err := fs.Parse(reorderArgs(args, map[string]bool{
+		"plan": true, "project": true, "max-parallel": true, "workspace-base": true, "keep-workspaces": true,
+		"llm-fixture": true, "llm-provider": true, "llm-base-url": true, "llm-api-key": true, "llm-model": true,
+	})); err != nil {
 		return 2
 	}
 	if *keepWorkspaces < 0 {
@@ -665,20 +679,20 @@ func runOrchestrate(ctx context.Context, args []string, stdout, stderr io.Writer
 		fmt.Fprintln(stderr, err.Error())
 		return 2
 	}
+	b, err := os.ReadFile(planPath)
+	if err != nil {
+		e := domain.WrapError(domain.CodeIOFailure, "read plan", err)
+		fmt.Fprintln(stderr, e.Error())
+		return ExitCode(e)
+	}
+	var p domain.OrchestrationPlan
+	if err := json.Unmarshal(b, &p); err != nil {
+		e := domain.WrapError(domain.CodeInvalidInput, "parse plan", err)
+		fmt.Fprintln(stderr, e.Error())
+		return ExitCode(e)
+	}
 	projectID := strings.TrimSpace(*project)
 	if projectID == "" {
-		b, err := os.ReadFile(planPath)
-		if err != nil {
-			e := domain.WrapError(domain.CodeIOFailure, "read plan", err)
-			fmt.Fprintln(stderr, e.Error())
-			return ExitCode(e)
-		}
-		var p domain.OrchestrationPlan
-		if err := json.Unmarshal(b, &p); err != nil {
-			e := domain.WrapError(domain.CodeInvalidInput, "parse plan", err)
-			fmt.Fprintln(stderr, e.Error())
-			return ExitCode(e)
-		}
 		projectID = p.ProjectID
 	}
 	base := strings.TrimSpace(*wsBase)
@@ -686,6 +700,21 @@ func runOrchestrate(ctx context.Context, args []string, stdout, stderr io.Writer
 		base = filepath.Join(filepath.Dir(planPath), ".harnfac", "workspaces")
 	}
 	s := scheduler.New(workspace.NewWithRetention(base, *keepWorkspaces), runtime.New(), base)
+	hasPrompt := false
+	for _, task := range p.Tasks {
+		if task.Prompt != "" {
+			hasPrompt = true
+			break
+		}
+	}
+	if hasPrompt {
+		llmClient, err := buildLLM(*fixture, *provider, *baseURL, *apiKey, *model)
+		if err != nil {
+			fmt.Fprintln(stderr, err.Error())
+			return ExitCode(err)
+		}
+		s.WithExecutor(agentexec.New(llmClient))
+	}
 	report, err := s.Orchestrate(ctx, domain.OrchestrationRequest{
 		ProjectID:   projectID,
 		PlanPath:    planPath,
@@ -709,6 +738,11 @@ func runOrchestrate(ctx context.Context, args []string, stdout, stderr io.Writer
 				return 8
 			case domain.RunStatusCanceled:
 				return 9
+			case domain.RunStatusFailed:
+				if run.ErrorCode == string(domain.CodeLLMFailure) {
+					return 5
+				}
+				return 4
 			}
 		}
 		return 4

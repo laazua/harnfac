@@ -20,6 +20,7 @@ const defaultMaxParallel = 3
 type Scheduler struct {
 	wm      domain.WorkspaceManager
 	rt      domain.AgentRuntime
+	exec    domain.AgentExecutor
 	baseDir string
 
 	mu sync.Mutex
@@ -28,6 +29,12 @@ type Scheduler struct {
 // New creates a scheduler. baseDir is the approved workspace root.
 func New(wm domain.WorkspaceManager, rt domain.AgentRuntime, baseDir string) *Scheduler {
 	return &Scheduler{wm: wm, rt: rt, baseDir: filepath.Clean(baseDir)}
+}
+
+// WithExecutor enables prompt-based tasks. It is not required for command plans.
+func (s *Scheduler) WithExecutor(exec domain.AgentExecutor) *Scheduler {
+	s.exec = exec
+	return s
 }
 
 // Orchestrate loads a JSON plan and executes it according to its DAG.
@@ -257,15 +264,31 @@ func (s *Scheduler) runTask(ctx context.Context, plan domain.OrchestrationPlan, 
 }
 
 func (s *Scheduler) runOnce(ctx context.Context, runID string, task domain.OrchestrationTask, ws domain.Workspace) domain.AgentRunStatus {
-	st, err := s.rt.Run(ctx, domain.AgentRunRequest{
+	req := domain.AgentRunRequest{
 		RunID:          runID,
 		TaskID:         task.ID,
 		AgentID:        task.AgentID,
 		WorkspaceID:    ws.WorkspaceID,
 		WorkspacePath:  ws.Path,
 		Command:        task.Command,
+		Prompt:         task.Prompt,
+		SystemPrompt:   task.SystemPrompt,
+		Model:          task.Model,
+		OutputPath:     task.OutputPath,
 		TimeoutSeconds: task.TimeoutSeconds,
-	})
+	}
+	var (
+		st  domain.AgentRunStatus
+		err error
+	)
+	if task.Prompt != "" {
+		if s.exec == nil {
+			return failedStatus(runID, task.ID, domain.NewError(domain.CodeInvalidInput, "prompt task requires an llm executor"))
+		}
+		st, err = s.exec.Execute(ctx, req)
+	} else {
+		st, err = s.rt.Run(ctx, req)
+	}
 	if err != nil {
 		return failedStatus(runID, task.ID, err)
 	}

@@ -55,3 +55,22 @@ func TestOrchestrationPlanValidate(t *testing.T) {
 		t.Fatal("expected cycle error")
 	}
 }
+
+func TestOrchestrationTaskPromptValidation(t *testing.T) {
+	ok := OrchestrationTask{ID: "task-1", AgentID: "agent-1", Prompt: "do work", OutputPath: "out.md"}
+	if err := ok.Validate(); err != nil {
+		t.Fatalf("prompt task: %v", err)
+	}
+	both := OrchestrationTask{ID: "task-1", AgentID: "agent-1", Prompt: "x", Command: []string{"true"}}
+	if err := both.Validate(); err == nil {
+		t.Fatal("expected command+prompt rejection")
+	}
+	neither := OrchestrationTask{ID: "task-1", AgentID: "agent-1"}
+	if err := neither.Validate(); err == nil {
+		t.Fatal("expected empty task rejection")
+	}
+	escape := OrchestrationTask{ID: "task-1", AgentID: "agent-1", Prompt: "x", OutputPath: "../out"}
+	if err := escape.Validate(); err == nil {
+		t.Fatal("expected output path escape rejection")
+	}
+}

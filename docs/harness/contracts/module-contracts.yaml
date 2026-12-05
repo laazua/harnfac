@@ -348,11 +348,11 @@ modules:
       - 产物不含绝对路径、密钥、未替换占位符。
 
   - id: app
-    version: 1.1.2
+    version: 1.2.0
     status: approved
     path: internal/app
     team: team-integration
-    depends_on: [core-domain, requirement-engine, architecture-engine, module-engine, contract-engine, dependency-engine, agent-designer, validation-engine, generator-engine, workspace-manager, agent-runtime, scheduler-orchestrator]
+    depends_on: [core-domain, requirement-engine, architecture-engine, module-engine, contract-engine, dependency-engine, agent-designer, validation-engine, generator-engine, workspace-manager, agent-runtime, agent-executor, scheduler-orchestrator]
     responsibility: 装配流水线、CLI 命令、配置、日志和错误映射；装配 Runtime/Orchestrator。
     owns:
       - Pipeline 实现
@@ -401,6 +401,9 @@ modules:
       - module: agent-runtime
         interface: runtime.agent
         type: compile
+      - module: agent-executor
+        interface: agent.executor
+        type: compile
       - module: scheduler-orchestrator
         interface: scheduler.orchestrator
         type: compile
@@ -408,6 +411,7 @@ modules:
       - 不实现业务算法，只做装配和适配。
       - 所有错误映射到稳定退出码。
       - 日志不得包含密钥或完整 prompt。
+      - orchestrate 的 LLM 配置与 generate 保持一致（fixture/provider/base-url/key/model）。
       - 阻塞性问题或风险操作存在时，默认停止并请求确认。
       - generate-only 命令行为保持向后兼容。
     deliverables:
@@ -456,6 +460,39 @@ modules:
       - 清理策略可执行且不影响 base_dir 外路径。
       - gofmt/go vet/go test/go test -race 通过。
 
+  - id: agent-executor
+    version: 1.0.0
+    status: approved
+    path: internal/engine/agentexec
+    team: team-runtime
+    depends_on: [core-domain]
+    responsibility: 执行 prompt 类 Agent 任务：调用 LLM、写入 workspace 输出、记录状态与日志。
+    owns:
+      - prompt 任务执行
+      - LLM 请求组装
+      - 输出路径安全与落盘
+      - run 状态/日志
+    provides:
+      - id: agent.executor
+        kind: port
+        description: AgentExecutor Port 实现
+    consumes:
+      - module: core-domain
+        interface: domain.llm
+        type: compile
+    constraints:
+      - prompt 与 command 互斥；本模块只接受 prompt 任务。
+      - 输出路径必须限制在 workspace 内。
+      - 不得在日志、状态、审计中记录 API key 或完整 prompt。
+      - LLM 调用必须遵守超时与取消。
+    deliverables:
+      - Executor 实现与单元测试
+    acceptance:
+      - 成功时响应写入 output_path。
+      - LLM 失败/超时/取消返回对应 run status。
+      - 越界 output_path 被拒绝。
+      - gofmt/go vet/go test/go test -race 通过。
+
   - id: agent-runtime
     version: 1.0.0
     status: approved
@@ -493,18 +530,19 @@ modules:
       - gofmt/go vet/go test/go test -race 通过。
 
   - id: scheduler-orchestrator
-    version: 1.1.0
+    version: 1.2.0
     status: approved
     path: internal/engine/scheduler
     team: team-runtime
-    depends_on: [core-domain, agent-runtime, workspace-manager, dependency-engine, validation-engine]
-    responsibility: 编排任务 DAG，管理队列、并发、重试、熔断、审批、恢复和审计；单 plan 状态目录加跨进程锁。
+    depends_on: [core-domain, agent-runtime, agent-executor, workspace-manager, dependency-engine, validation-engine]
+    responsibility: 编排任务 DAG，管理队列、并发、重试、熔断、审批、恢复和审计；单 plan 状态目录加跨进程锁；按任务类型分派 command/prompt。
     owns:
       - Orchestration 请求与报告
       - 调度队列与状态机
       - 审批门、重试熔断、恢复
       - append-only 审计日志
       - 单 plan 跨进程状态锁
+      - command/prompt 任务分派
     provides:
       - id: scheduler.orchestrator
         kind: port
@@ -515,6 +553,9 @@ modules:
         type: compile
       - module: agent-runtime
         interface: runtime.agent
+        type: contract
+      - module: agent-executor
+        interface: agent.executor
         type: contract
       - module: workspace-manager
         interface: workspace.manager
@@ -528,6 +569,7 @@ modules:
     constraints:
       - 调度必须遵守 DAG 依赖和 max_parallel 限制。
       - approval_required 操作在批准前不得执行。
+      - command 任务走 AgentRuntime，prompt 任务走 AgentExecutor。
       - 重试有上限；无质量/无进展触发熔断并升级。
       - 恢复只能基于已落盘 filesystem 状态，不依赖内存。
       - 审计日志 append-only。

@@ -1,0 +1,28 @@
+task_id: T-023
+module_id: agent-executor
+contract_version: "1.0.0"
+batch: B15
+owner: team-runtime
+status: approved
+scope:
+  in:
+    - 新增 agent-executor 包，实现 domain.AgentExecutor
+    - 单轮调用 domain.LLM，把响应写入 workspace 的 output_path
+    - 失败/超时/取消映射为 run status；日志与状态脱敏
+    - output_path 越界拒绝
+  out:
+    - 多轮工具调用、自动改代码、MCP、成本预算
+inputs: [internal/domain, internal/llm, CR-003, T-013]
+outputs: [internal/engine/agentexec, docs/artifacts/implementation/P3.0-agent-execution.md, docs/artifacts/qa/T-023-qa.yaml]
+success_criteria:
+  - prompt 成功时响应写入 output_path（默认 agent-output.md）
+  - LLM 失败返回 failed/llm_failure；超时 timed_out；取消 canceled
+  - 日志/状态不包含完整 prompt；越界路径被拒绝
+  - go test/race 通过
+failure_criteria: [prompt 写入越界, 密钥或完整 prompt 落盘, 超时未生效]
+verification:
+  commands: [gofmt -l ., "go vet ./...", "go test ./...", "go test -race ./..."]
+  evidence: [docs/artifacts/implementation/P3-selfcheck.txt]
+deliverables: [代码、测试、报告]
+risks: [真实 LLM 行为依赖 provider，测试使用 fake/fixture]
+rollback: [移除 agent-executor 与 prompt 分派]

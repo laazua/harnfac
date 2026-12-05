@@ -91,11 +91,19 @@ modules:
     level: 7
     batch: B9
 
+  - id: agent-executor
+    path: internal/engine/agentexec
+    team: team-runtime
+    responsibility: 执行单轮 prompt 任务：调用 LLM、写入 workspace 输出、记录状态与日志
+    owns: [LLM 请求组装, 输出落盘, prompt 脱敏, run 状态/日志]
+    level: 7
+    batch: B15
+
   - id: scheduler-orchestrator
     path: internal/engine/scheduler
     team: team-runtime
-    responsibility: 调度任务/DAG、管理队列并发、重试熔断、审批门和恢复
-    owns: [调度队列, 任务状态机, 重试熔断, 审批门, 恢复与审计]
+    responsibility: 调度任务/DAG、管理队列并发、重试熔断、审批门和恢复；按 command/prompt 分派
+    owns: [调度队列, 任务状态机, 重试熔断, 审批门, 恢复与审计, 单 plan 锁]
     level: 8
     batch: B10
 
