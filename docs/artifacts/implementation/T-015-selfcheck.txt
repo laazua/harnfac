@@ -1,0 +1,36 @@
+$ gofmt -l .
+
+$ go vet ./...
+
+$ go test ./...
+?   	harnfac/cmd/harnfac	[no test files]
+ok  	harnfac/internal/app	(cached)
+ok  	harnfac/internal/domain	(cached)
+ok  	harnfac/internal/engine/agent	(cached)
+ok  	harnfac/internal/engine/architecture	(cached)
+ok  	harnfac/internal/engine/contract	(cached)
+ok  	harnfac/internal/engine/dependency	(cached)
+ok  	harnfac/internal/engine/generator	(cached)
+ok  	harnfac/internal/engine/module	(cached)
+ok  	harnfac/internal/engine/requirement	(cached)
+ok  	harnfac/internal/engine/runtime	(cached)
+ok  	harnfac/internal/engine/scheduler	(cached)
+ok  	harnfac/internal/engine/validation	(cached)
+ok  	harnfac/internal/engine/workspace	(cached)
+ok  	harnfac/internal/llm	(cached)
+ok  	harnfac/pkg/schema	(cached)
+
+$ go test -race ./internal/domain/... ./internal/engine/... ./internal/app/...
+ok  	harnfac/internal/domain	(cached)
+ok  	harnfac/internal/engine/agent	1.023s
+ok  	harnfac/internal/engine/architecture	(cached)
+ok  	harnfac/internal/engine/contract	1.049s
+ok  	harnfac/internal/engine/dependency	1.039s
+ok  	harnfac/internal/engine/generator	1.559s
+ok  	harnfac/internal/engine/module	(cached)
+ok  	harnfac/internal/engine/requirement	1.031s
+ok  	harnfac/internal/engine/runtime	(cached)
+ok  	harnfac/internal/engine/scheduler	2.133s
+ok  	harnfac/internal/engine/validation	1.034s
+ok  	harnfac/internal/engine/workspace	(cached)
+ok  	harnfac/internal/app	1.383s

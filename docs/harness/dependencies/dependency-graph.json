@@ -12,7 +12,10 @@
     { "id": "agent-designer", "level": 3 },
     { "id": "validation-engine", "level": 4 },
     { "id": "generator-engine", "level": 5 },
-    { "id": "app", "level": 6 }
+    { "id": "workspace-manager", "level": 5 },
+    { "id": "app", "level": 6 },
+    { "id": "agent-runtime", "level": 6 },
+    { "id": "scheduler-orchestrator", "level": 7 }
   ],
   "edges": [
     { "module": "requirement-engine", "depends_on": "core-domain", "type": "compile", "reason": "使用领域类型、Port 与错误" },
@@ -35,6 +38,14 @@
     { "module": "validation-engine", "depends_on": "agent-designer", "type": "contract", "reason": "校验团队与能力匹配" },
     { "module": "generator-engine", "depends_on": "core-domain", "type": "compile", "reason": "使用草稿与包类型" },
     { "module": "generator-engine", "depends_on": "validation-engine", "type": "contract", "reason": "只生成通过校验的草稿" },
+    { "module": "workspace-manager", "depends_on": "core-domain", "type": "compile", "reason": "使用 Runtime 领域类型、Port 与错误" },
+    { "module": "agent-runtime", "depends_on": "core-domain", "type": "compile", "reason": "使用 Run/Agent 状态类型与 Port" },
+    { "module": "agent-runtime", "depends_on": "workspace-manager", "type": "contract", "reason": "消费 Workspace/路径隔离契约" },
+    { "module": "scheduler-orchestrator", "depends_on": "core-domain", "type": "compile", "reason": "使用调度、审批、审计领域类型" },
+    { "module": "scheduler-orchestrator", "depends_on": "agent-runtime", "type": "contract", "reason": "通过 Runtime Port 启动/取消/查询 Agent Run" },
+    { "module": "scheduler-orchestrator", "depends_on": "workspace-manager", "type": "contract", "reason": "申请和释放执行 workspace" },
+    { "module": "scheduler-orchestrator", "depends_on": "dependency-engine", "type": "contract", "reason": "复用 DAG/批次调度语义" },
+    { "module": "scheduler-orchestrator", "depends_on": "validation-engine", "type": "contract", "reason": "执行前校验计划/契约就绪状态" },
     { "module": "app", "depends_on": "core-domain", "type": "compile", "reason": "使用 Port 与错误" },
     { "module": "app", "depends_on": "requirement-engine", "type": "compile", "reason": "装配 Analyzer" },
     { "module": "app", "depends_on": "architecture-engine", "type": "compile", "reason": "装配 Designer" },
@@ -43,7 +54,10 @@
     { "module": "app", "depends_on": "dependency-engine", "type": "compile", "reason": "装配 DependencyAnalyzer" },
     { "module": "app", "depends_on": "agent-designer", "type": "compile", "reason": "装配 AgentTeamDesigner" },
     { "module": "app", "depends_on": "validation-engine", "type": "compile", "reason": "装配 Validator" },
-    { "module": "app", "depends_on": "generator-engine", "type": "compile", "reason": "装配 Generator" }
+    { "module": "app", "depends_on": "generator-engine", "type": "compile", "reason": "装配 Generator" },
+    { "module": "app", "depends_on": "workspace-manager", "type": "compile", "reason": "装配 WorkspaceManager" },
+    { "module": "app", "depends_on": "agent-runtime", "type": "compile", "reason": "装配 AgentRuntime" },
+    { "module": "app", "depends_on": "scheduler-orchestrator", "type": "compile", "reason": "装配 Scheduler/Orchestrator" }
   ],
   "batches": [
     { "id": "B0", "modules": ["core-domain"] },
@@ -53,6 +67,11 @@
     { "id": "B4", "modules": ["validation-engine"] },
     { "id": "B5", "modules": ["generator-engine"] },
     { "id": "B6", "modules": ["app"] },
-    { "id": "B7", "modules": ["integration"] }
+    { "id": "B7", "modules": ["integration"] },
+    { "id": "B8", "modules": ["workspace-manager"] },
+    { "id": "B9", "modules": ["agent-runtime"] },
+    { "id": "B10", "modules": ["scheduler-orchestrator"] },
+    { "id": "B11", "modules": ["app"] },
+    { "id": "B12", "modules": ["integration"] }
   ]
 }

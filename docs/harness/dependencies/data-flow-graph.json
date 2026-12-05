@@ -162,6 +162,56 @@
       "delivery": "sync",
       "schema": "harness.yaml + contracts/ + dependencies/ + agents/ + workflows/ + validation/",
       "reliability": "manifest 记录 source_hash 与 quality_score"
+    },
+    {
+      "id": "DF-17",
+      "from_module": "app",
+      "to_module": "scheduler-orchestrator",
+      "artifact": "OrchestrationRequest",
+      "protocol": "in-process Go call",
+      "delivery": "sync",
+      "schema": "OrchestrationRequest",
+      "reliability": "输入校验失败返回 invalid_input；未批准操作返回 approval_required"
+    },
+    {
+      "id": "DF-18",
+      "from_module": "scheduler-orchestrator",
+      "to_module": "workspace-manager",
+      "artifact": "WorkspaceRequest",
+      "protocol": "in-process Go call",
+      "delivery": "sync",
+      "schema": "WorkspaceRequest",
+      "reliability": "路径越界或 worktree 创建失败返回 io_failure/contract_violation"
+    },
+    {
+      "id": "DF-19",
+      "from_module": "scheduler-orchestrator",
+      "to_module": "agent-runtime",
+      "artifact": "AgentRunRequest",
+      "protocol": "in-process Go call",
+      "delivery": "async",
+      "schema": "AgentRunRequest",
+      "reliability": "超时/取消/非零退出写入 RunState 与审计日志"
+    },
+    {
+      "id": "DF-20",
+      "from_module": "agent-runtime",
+      "to_module": "scheduler-orchestrator",
+      "artifact": "AgentRunStatus",
+      "protocol": "in-process callback/poll + filesystem state",
+      "delivery": "async",
+      "schema": "AgentRunStatus",
+      "reliability": "状态落盘后再确认；崩溃恢复时可从 filesystem 重建"
+    },
+    {
+      "id": "DF-21",
+      "from_module": "scheduler-orchestrator",
+      "to_module": "app",
+      "artifact": "OrchestrationReport + AuditLog",
+      "protocol": "in-process Go call + filesystem",
+      "delivery": "sync",
+      "schema": "OrchestrationReport",
+      "reliability": "审计日志 append-only；报告包含可追踪 run_id/task_id"
     }
   ]
 }

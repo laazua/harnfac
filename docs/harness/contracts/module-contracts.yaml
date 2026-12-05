@@ -348,24 +348,25 @@ modules:
       - 产物不含绝对路径、密钥、未替换占位符。
 
   - id: app
-    version: 1.0.0
+    version: 1.1.0
     status: approved
     path: internal/app
     team: team-integration
-    depends_on: [core-domain, requirement-engine, architecture-engine, module-engine, contract-engine, dependency-engine, agent-designer, validation-engine, generator-engine]
-    responsibility: 装配流水线、CLI 命令、配置、日志和错误映射。
+    depends_on: [core-domain, requirement-engine, architecture-engine, module-engine, contract-engine, dependency-engine, agent-designer, validation-engine, generator-engine, workspace-manager, agent-runtime, scheduler-orchestrator]
+    responsibility: 装配流水线、CLI 命令、配置、日志和错误映射；装配 Runtime/Orchestrator。
     owns:
       - Pipeline 实现
       - CLI 命令与退出码
       - 依赖注入
       - LLM 适配器
+      - Runtime/Orchestrator CLI 装配
     provides:
       - id: app.pipeline
         kind: data
         description: Pipeline Port 实现
       - id: app.cli
         kind: api
-        description: generate、validate、graph、export 命令
+        description: generate、validate、graph、export、run/orchestrate 命令
     consumes:
       - module: core-domain
         interface: domain.ports
@@ -394,19 +395,146 @@ modules:
       - module: generator-engine
         interface: generator.generator
         type: compile
+      - module: workspace-manager
+        interface: workspace.manager
+        type: compile
+      - module: agent-runtime
+        interface: runtime.agent
+        type: compile
+      - module: scheduler-orchestrator
+        interface: scheduler.orchestrator
+        type: compile
     constraints:
       - 不实现业务算法，只做装配和适配。
       - 所有错误映射到稳定退出码。
       - 日志不得包含密钥或完整 prompt。
-      - 阻塞性问题存在时，默认停止生成并请求确认。
+      - 阻塞性问题或风险操作存在时，默认停止并请求确认。
+      - generate-only 命令行为保持向后兼容。
     deliverables:
       - cmd/harnfac/main.go
       - Pipeline、CLI 与配置加载
       - internal/llm 适配器
-      - 端到端测试
+      - Runtime CLI 装配与端到端测试
     acceptance:
       - generate 对样例目标生成 package。
       - validate 对合法/非法 package 返回正确退出码。
       - graph 输出数据流和依赖图。
       - 阻塞性问题触发 approval_required。
+      - Runtime/orchestrate 命令可执行最小 smoke 场景并返回结构化报告。
       - 全量 go test ./... 通过。
+
+  - id: workspace-manager
+    version: 1.0.0
+    status: approved
+    path: internal/engine/workspace
+    team: team-runtime
+    depends_on: [core-domain]
+    responsibility: 创建、复用、清理 Agent 执行 workspace/worktree，保证路径隔离和审计可追踪。
+    owns:
+      - Workspace 请求与生命周期
+      - worktree/目录隔离策略
+      - 路径安全校验
+    provides:
+      - id: workspace.manager
+        kind: port
+        description: WorkspaceManager Port 实现
+    consumes:
+      - module: core-domain
+        interface: domain.ports
+        type: compile
+    constraints:
+      - 所有路径必须限制在批准的 base_dir/worktree 根内。
+      - 禁止路径穿越、符号链接逃逸和越界清理。
+      - 清理失败必须返回结构化错误并记录审计事件。
+    deliverables:
+      - WorkspaceManager 实现
+      - 路径安全与生命周期单元测试
+    acceptance:
+      - 合法 workspace 请求返回 ready workspace。
+      - 路径穿越/越界请求被拒绝。
+      - 清理策略可执行且不影响 base_dir 外路径。
+      - gofmt/go vet/go test/go test -race 通过。
+
+  - id: agent-runtime
+    version: 1.0.0
+    status: approved
+    path: internal/engine/runtime
+    team: team-runtime
+    depends_on: [core-domain, workspace-manager]
+    responsibility: 在受控本地进程中运行 Agent，管理超时、取消、日志和状态上报。
+    owns:
+      - AgentRun 生命周期
+      - 进程启动/监控/取消
+      - 运行日志与退出状态采集
+    provides:
+      - id: runtime.agent
+        kind: port
+        description: AgentRuntime Port 实现
+    consumes:
+      - module: core-domain
+        interface: domain.ports
+        type: compile
+      - module: workspace-manager
+        interface: workspace.manager
+        type: contract
+    constraints:
+      - 不得记录密钥或完整敏感环境变量。
+      - 超时/取消必须产生确定性终态。
+      - 状态变更先落盘再对外确认。
+      - 执行命令受审批/权限策略约束。
+    deliverables:
+      - AgentRuntime 实现
+      - 进程生命周期/超时/取消测试
+    acceptance:
+      - 成功运行返回 succeeded 状态和日志路径。
+      - 超时返回 timed_out，取消返回 canceled。
+      - 非零退出返回 failed 并包含稳定错误码。
+      - gofmt/go vet/go test/go test -race 通过。
+
+  - id: scheduler-orchestrator
+    version: 1.0.0
+    status: approved
+    path: internal/engine/scheduler
+    team: team-runtime
+    depends_on: [core-domain, agent-runtime, workspace-manager, dependency-engine, validation-engine]
+    responsibility: 编排任务 DAG，管理队列、并发、重试、熔断、审批、恢复和审计。
+    owns:
+      - Orchestration 请求与报告
+      - 调度队列与状态机
+      - 审批门、重试熔断、恢复
+      - append-only 审计日志
+    provides:
+      - id: scheduler.orchestrator
+        kind: port
+        description: SchedulerOrchestrator Port 实现
+    consumes:
+      - module: core-domain
+        interface: domain.ports
+        type: compile
+      - module: agent-runtime
+        interface: runtime.agent
+        type: contract
+      - module: workspace-manager
+        interface: workspace.manager
+        type: contract
+      - module: dependency-engine
+        interface: dependency.analyzer
+        type: contract
+      - module: validation-engine
+        interface: validation.validator
+        type: contract
+    constraints:
+      - 调度必须遵守 DAG 依赖和 max_parallel 限制。
+      - approval_required 操作在批准前不得执行。
+      - 重试有上限；无质量/无进展触发熔断并升级。
+      - 恢复只能基于已落盘 filesystem 状态，不依赖内存。
+      - 审计日志 append-only。
+    deliverables:
+      - Scheduler/Orchestrator 实现
+      - DAG 调度、审批、重试熔断、恢复测试
+    acceptance:
+      - DAG 任务按依赖调度，非法环被拒绝。
+      - 并发不超过 max_parallel。
+      - 审批阻塞、批准后继续、拒绝后终止行为正确。
+      - 崩溃/重启后可从 filesystem 状态恢复未完成编排。
+      - gofmt/go vet/go test/go test -race 通过。

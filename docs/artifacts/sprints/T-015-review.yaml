@@ -1,0 +1,17 @@
+task_id: T-015
+reviewer_role: evaluator
+decision: approved
+reviewed_at: "2026-12-05"
+checks:
+  - requirement: 契约完整性
+    result: pass
+    note: 命令、退出码、回归与证据齐全。
+  - requirement: 可验证性
+    result: pass
+    note: 成功/阻塞/批准/失败均有 CLI 测试。
+  - requirement: 兼容性
+    result: pass
+    note: 明确 generate-only 命令回归。
+notes:
+  - 退出码 7 与既有 approval_required 对齐。
+  - approve 仅修改内部 approvals.json，需在 USAGE 记录。

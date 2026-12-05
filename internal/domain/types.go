@@ -582,3 +582,185 @@ type HarnessPackage struct {
 	Manifest PackageManifest `json:"manifest"`
 	Files    []Artifact      `json:"files"`
 }
+
+// RunStatus is the lifecycle state of an Agent/Orchestration run.
+type RunStatus string
+
+const (
+	RunStatusQueued          RunStatus = "queued"
+	RunStatusRunning         RunStatus = "running"
+	RunStatusBlockedApproval RunStatus = "blocked_approval"
+	RunStatusSucceeded       RunStatus = "succeeded"
+	RunStatusFailed          RunStatus = "failed"
+	RunStatusCanceled        RunStatus = "canceled"
+	RunStatusTimedOut        RunStatus = "timed_out"
+	RunStatusRetrying        RunStatus = "retrying"
+)
+
+// Valid reports whether s is a known run status.
+func (s RunStatus) Valid() bool {
+	switch s {
+	case RunStatusQueued, RunStatusRunning, RunStatusBlockedApproval, RunStatusSucceeded,
+		RunStatusFailed, RunStatusCanceled, RunStatusTimedOut, RunStatusRetrying:
+		return true
+	default:
+		return false
+	}
+}
+
+// Terminal reports whether the run status is terminal.
+func (s RunStatus) Terminal() bool {
+	switch s {
+	case RunStatusSucceeded, RunStatusFailed, RunStatusCanceled, RunStatusTimedOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// ApprovalStatus is the state of an approval request.
+type ApprovalStatus string
+
+const (
+	ApprovalStatusPending  ApprovalStatus = "pending"
+	ApprovalStatusApproved ApprovalStatus = "approved"
+	ApprovalStatusRejected ApprovalStatus = "rejected"
+	ApprovalStatusExpired  ApprovalStatus = "expired"
+)
+
+// Valid reports whether s is a known approval status.
+func (s ApprovalStatus) Valid() bool {
+	switch s {
+	case ApprovalStatusPending, ApprovalStatusApproved, ApprovalStatusRejected, ApprovalStatusExpired:
+		return true
+	default:
+		return false
+	}
+}
+
+// WorkspaceStatus is the lifecycle state of an execution workspace.
+type WorkspaceStatus string
+
+const (
+	WorkspaceStatusCreating WorkspaceStatus = "creating"
+	WorkspaceStatusReady    WorkspaceStatus = "ready"
+	WorkspaceStatusInUse    WorkspaceStatus = "in_use"
+	WorkspaceStatusCleaning WorkspaceStatus = "cleaning"
+	WorkspaceStatusRemoved  WorkspaceStatus = "removed"
+	WorkspaceStatusFailed   WorkspaceStatus = "failed"
+)
+
+// Valid reports whether s is a known workspace status.
+func (s WorkspaceStatus) Valid() bool {
+	switch s {
+	case WorkspaceStatusCreating, WorkspaceStatusReady, WorkspaceStatusInUse,
+		WorkspaceStatusCleaning, WorkspaceStatusRemoved, WorkspaceStatusFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// WorkspaceRequest asks the workspace manager to prepare an isolated workspace.
+type WorkspaceRequest struct {
+	ProjectID string `json:"project_id"`
+	TaskID    string `json:"task_id"`
+	BaseDir   string `json:"base_dir"`
+	Branch    string `json:"branch,omitempty"`
+	ReadOnly  bool   `json:"read_only,omitempty"`
+}
+
+// Workspace is a prepared execution workspace.
+type Workspace struct {
+	WorkspaceID   string          `json:"workspace_id"`
+	ProjectID     string          `json:"project_id"`
+	TaskID        string          `json:"task_id"`
+	Path          string          `json:"path"`
+	Status        WorkspaceStatus `json:"status"`
+	CreatedAt     time.Time       `json:"created_at"`
+	CleanupPolicy string          `json:"cleanup_policy,omitempty"`
+}
+
+// AgentRunRequest asks the runtime to execute an agent in a workspace.
+type AgentRunRequest struct {
+	RunID            string            `json:"run_id"`
+	TaskID           string            `json:"task_id"`
+	AgentID          string            `json:"agent_id"`
+	WorkspaceID      string            `json:"workspace_id"`
+	WorkspacePath    string            `json:"workspace_path"`
+	Command          []string          `json:"command"`
+	Env              map[string]string `json:"env,omitempty"`
+	TimeoutSeconds   int               `json:"timeout_seconds,omitempty"`
+	ApprovalRequired bool              `json:"approval_required,omitempty"`
+}
+
+// AgentRunStatus reports the current/terminal state of an agent run.
+type AgentRunStatus struct {
+	RunID      string    `json:"run_id"`
+	TaskID     string    `json:"task_id"`
+	Status     RunStatus `json:"status"`
+	ExitCode   *int      `json:"exit_code,omitempty"`
+	StartedAt  time.Time `json:"started_at,omitempty"`
+	FinishedAt time.Time `json:"finished_at,omitempty"`
+	LogPath    string    `json:"log_path,omitempty"`
+	ErrorCode  string    `json:"error_code,omitempty"`
+	Message    string    `json:"message,omitempty"`
+}
+
+// ApprovalRequest records a human approval gate.
+type ApprovalRequest struct {
+	ApprovalID  string         `json:"approval_id"`
+	RunID       string         `json:"run_id"`
+	Reason      string         `json:"reason"`
+	Status      ApprovalStatus `json:"status"`
+	RequestedAt time.Time      `json:"requested_at"`
+	DecidedAt   time.Time      `json:"decided_at,omitempty"`
+	DecidedBy   string         `json:"decided_by,omitempty"`
+}
+
+// AuditEvent is an append-only runtime audit record.
+type AuditEvent struct {
+	EventID   string            `json:"event_id"`
+	RunID     string            `json:"run_id,omitempty"`
+	TaskID    string            `json:"task_id,omitempty"`
+	Type      string            `json:"type"`
+	Actor     string            `json:"actor"`
+	Timestamp time.Time         `json:"timestamp"`
+	Details   map[string]string `json:"details,omitempty"`
+}
+
+// OrchestrationRequest asks the scheduler to execute a plan.
+type OrchestrationRequest struct {
+	ProjectID   string `json:"project_id"`
+	PlanPath    string `json:"plan_path"`
+	MaxParallel int    `json:"max_parallel,omitempty"`
+	DryRun      bool   `json:"dry_run,omitempty"`
+	Resume      bool   `json:"resume,omitempty"`
+}
+
+// OrchestrationReport summarizes an orchestration run.
+type OrchestrationReport struct {
+	ProjectID    string            `json:"project_id"`
+	Status       RunStatus         `json:"status"`
+	Runs         []AgentRunStatus  `json:"runs"`
+	Approvals    []ApprovalRequest `json:"approvals,omitempty"`
+	AuditLogPath string            `json:"audit_log_path"`
+	Summary      string            `json:"summary,omitempty"`
+}
+
+// OrchestrationTask is one schedulable unit in an orchestration plan.
+type OrchestrationTask struct {
+	ID               string   `json:"id"`
+	DependsOn        []string `json:"depends_on,omitempty"`
+	AgentID          string   `json:"agent_id"`
+	Command          []string `json:"command"`
+	ApprovalRequired bool     `json:"approval_required,omitempty"`
+	MaxAttempts      int      `json:"max_attempts,omitempty"`
+	TimeoutSeconds   int      `json:"timeout_seconds,omitempty"`
+}
+
+// OrchestrationPlan is a filesystem-backed task DAG.
+type OrchestrationPlan struct {
+	ProjectID string              `json:"project_id"`
+	Tasks     []OrchestrationTask `json:"tasks"`
+}

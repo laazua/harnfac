@@ -40,6 +40,9 @@ enums:
   severity: [critical, high, medium, low]
   dependency_type: [compile, contract, runtime]
   delivery: [sync, async]
+  run_status: [queued, running, blocked_approval, succeeded, failed, canceled, timed_out, retrying]
+  approval_status: [pending, approved, rejected, expired]
+  workspace_status: [creating, ready, in_use, cleaning, removed, failed]
 
 entities:
   GoalInput:
@@ -368,6 +371,100 @@ entities:
       media_type: {type: string, required: true}
       content: {type: string, required: true}
 
+  WorkspaceRequest:
+    fields:
+      project_id: {type: id, required: true}
+      task_id: {type: id, required: true}
+      base_dir: {type: string, required: true}
+      branch: {type: string, required: false}
+      read_only: {type: boolean, required: false, default: false}
+
+  Workspace:
+    fields:
+      workspace_id: {type: id, required: true}
+      project_id: {type: id, required: true}
+      task_id: {type: id, required: true}
+      path: {type: string, required: true}
+      status: {type: workspace_status, required: true}
+      created_at: {type: timestamp, required: true}
+      cleanup_policy: {type: string, required: false, default: on_success}
+
+  AgentRunRequest:
+    fields:
+      run_id: {type: id, required: true}
+      task_id: {type: id, required: true}
+      agent_id: {type: id, required: true}
+      workspace_id: {type: id, required: true}
+      workspace_path: {type: string, required: true}
+      command: {type: "[]string", required: true, min_items: 1}
+      env: {type: "map[string]string", required: false}
+      timeout_seconds: {type: integer, required: false, default: 3600, min: 1}
+      approval_required: {type: boolean, required: false, default: false}
+
+  AgentRunStatus:
+    fields:
+      run_id: {type: id, required: true}
+      task_id: {type: id, required: true}
+      status: {type: run_status, required: true}
+      exit_code: {type: integer, required: false}
+      started_at: {type: timestamp, required: false}
+      finished_at: {type: timestamp, required: false}
+      log_path: {type: string, required: false}
+      error_code: {type: string, required: false}
+      message: {type: string, required: false}
+
+  ApprovalRequest:
+    fields:
+      approval_id: {type: id, required: true}
+      run_id: {type: id, required: true}
+      reason: {type: string, required: true}
+      status: {type: approval_status, required: true}
+      requested_at: {type: timestamp, required: true}
+      decided_at: {type: timestamp, required: false}
+      decided_by: {type: string, required: false}
+
+  AuditEvent:
+    fields:
+      event_id: {type: id, required: true}
+      run_id: {type: id, required: false}
+      task_id: {type: id, required: false}
+      type: {type: string, required: true}
+      actor: {type: string, required: true}
+      timestamp: {type: timestamp, required: true}
+      details: {type: "map[string]string", required: false}
+
+  OrchestrationRequest:
+    fields:
+      project_id: {type: id, required: true}
+      plan_path: {type: string, required: true}
+      max_parallel: {type: integer, required: false, default: 3, min: 1}
+      dry_run: {type: boolean, required: false, default: false}
+      resume: {type: boolean, required: false, default: false}
+
+  OrchestrationReport:
+    fields:
+      project_id: {type: id, required: true}
+      status: {type: run_status, required: true}
+      runs: {type: "[]AgentRunStatus", required: true}
+      approvals: {type: "[]ApprovalRequest", required: false}
+      audit_log_path: {type: string, required: true}
+      summary: {type: string, required: false}
+
+  OrchestrationTask:
+    fields:
+      id: {type: id, required: true}
+      depends_on: {type: "[]id", required: false}
+      agent_id: {type: id, required: true}
+      command: {type: "[]string", required: true, min_items: 1}
+      approval_required: {type: boolean, required: false, default: false}
+      max_attempts: {type: integer, required: false, default: 1, min: 1}
+      timeout_seconds: {type: integer, required: false, default: 3600, min: 1}
+
+  OrchestrationPlan:
+    fields:
+      project_id: {type: id, required: true}
+      tasks: {type: "[]OrchestrationTask", required: true, min_items: 1}
+
 go_ports:
   LLM:
     package: internal/domain
@@ -399,6 +496,15 @@ go_ports:
   Pipeline:
     package: internal/domain
     method: "Run(ctx context.Context, in GoalInput, opts Options) (HarnessPackage, ValidationReport, error)"
+  WorkspaceManager:
+    package: internal/domain
+    method: "Prepare(ctx context.Context, req WorkspaceRequest) (Workspace, error); Cleanup(ctx context.Context, ws Workspace) error"
+  AgentRuntime:
+    package: internal/domain
+    method: "Run(ctx context.Context, req AgentRunRequest) (AgentRunStatus, error)"
+  SchedulerOrchestrator:
+    package: internal/domain
+    method: "Orchestrate(ctx context.Context, req OrchestrationRequest) (OrchestrationReport, error)"
 
 execution_plan:
   note: 执行计划同时出现在依赖图和 dependency-engine 的产物中；本 Harness 的调度以 dependencies/execution-plan.yaml 为准。
@@ -438,3 +544,8 @@ invariants:
   - 事件消费者必须存在于模块图中。
   - 生成产物不得包含绝对路径、密钥或未替换的占位符。
   - 硬性校验失败时，不允许生成 package。
+  - Runtime 状态变更必须先落盘再对外确认成功。
+  - 审计日志必须 append-only，不得覆盖历史事件。
+  - Workspace 路径必须位于批准的 base_dir/worktree 根内，禁止路径穿越。
+  - 标记 approval_required 的操作在批准前不得执行。
+  - Agent Run 的日志与状态必须可通过 run_id/task_id 追踪。

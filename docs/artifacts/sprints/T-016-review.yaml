@@ -1,0 +1,17 @@
+task_id: T-016
+reviewer_role: evaluator
+decision: approved
+reviewed_at: "2026-12-05"
+checks:
+  - requirement: 契约完整性
+    result: pass
+    note: 明确 AT-15~AT-18、证据与 G3 报告。
+  - requirement: 可验证性
+    result: pass
+    note: 每条验收标准有对应集成测试或既有测试。
+  - requirement: 范围控制
+    result: pass
+    note: 只做验收与文档同步，不引入新功能。
+notes:
+  - 拒绝路径与崩溃恢复需新增集成测试。
+  - resume 时应在审计中留下显式标记。

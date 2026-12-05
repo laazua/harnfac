@@ -82,6 +82,28 @@ Export package manifest.
 ./harnfac export <package-dir> --format json|yaml
 ```
 
+### orchestrate
+
+Execute a runtime orchestration plan (DAG of local agent tasks).
+
+```bash
+./harnfac orchestrate --plan plan.json [--project id] [--max-parallel n] [--resume] [--workspace-base dir]
+```
+
+- State is written to `<plan-dir>/.harnfac/state/` (`audit.jsonl`, `report.json`, `tasks/*.json`).
+- Default workspace root: `<plan-dir>/.harnfac/workspaces`.
+- Blocked approvals return exit code `7`; failed tasks return `4`.
+
+### approve
+
+Approve or reject a task blocked by an approval gate.
+
+```bash
+./harnfac approve --plan plan.json --task <task-id> [--reject] [--by name]
+```
+
+After approval, rerun `orchestrate --plan plan.json --resume`.
+
 ## Quick Start (Fixture Mode)
 
 No real LLM required.
@@ -123,7 +145,8 @@ The generated package includes:
 
 ## Limitations
 
-- MVP is generate-only; it does not run agents.
-- Real generation quality depends on the configured LLM.
+- Generation is deterministic given fixtures; real quality depends on the configured LLM.
+- Runtime is local single-process (process + worktree) with filesystem state; no distributed scheduling.
+- Workspaces and run logs are kept for audit and are not automatically cleaned up yet.
 - `validate` performs package/draft checks; it is not a full draft reconstruction from arbitrary package formats.
 - See `docs/harness/state/HANDOFF.md` for residual low/medium findings.

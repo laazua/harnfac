@@ -1,0 +1,70 @@
+task_id: T-012
+module_id: workspace-manager
+contract_version: "1.0.0"
+batch: B8
+owner: team-runtime
+status: approved
+
+scope:
+  in:
+    - 定义 Workspace/WorkspaceRequest/WorkspaceStatus 领域类型与校验（对齐 global-schema 草案）
+    - 实现 WorkspaceManager Port：Prepare/Create/Reuse/Cleanup（按契约最终签名）
+    - 实现本地 process+worktree 目录隔离、路径安全校验、清理策略
+    - 产出单元测试与 fixture（合法/路径穿越/越界清理）
+  out:
+    - Agent 进程运行（agent-runtime）
+    - DAG 调度/审批/恢复（scheduler-orchestrator）
+    - CLI 命令装配（app B11）
+    - 远端容器/数据库持久化
+
+inputs:
+  - docs/harness/contracts/global-schema.yaml
+  - docs/harness/contracts/module-contracts.yaml#workspace-manager
+  - docs/harness/dependencies/execution-plan.yaml (B8)
+  - docs/harness/state/HANDOFF.md
+
+outputs:
+  - internal/domain runtime workspace 类型/Port（如契约要求）
+  - internal/engine/workspace 实现
+  - testdata/fixtures/runtime/workspace-*.yaml
+  - docs/artifacts/implementation/T-012.md
+  - docs/artifacts/qa/T-012-qa.yaml
+
+dependencies:
+  - core-domain (accepted/frozen)
+  - CR-002/ADR-017 approved
+
+success_criteria:
+  - 合法 workspace 请求返回 ready workspace，路径位于批准 base_dir/worktree 根内
+  - 路径穿越、符号链接逃逸、越界清理被拒绝并返回结构化错误
+  - 清理策略可执行；失败记录审计事件
+  - gofmt -l . 为空；go vet ./... 通过；go test ./... 通过；go test -race ./... 通过
+
+failure_criteria:
+  - 任何越界写入/删除可能发生
+  - 密钥或敏感路径写入日志/产物
+  - 测试伪造或未运行就声明通过
+
+verification:
+  commands:
+    - gofmt -l .
+    - go vet ./...
+    - go test ./...
+    - go test -race ./...
+  evidence:
+    - docs/artifacts/implementation/T-012-selfcheck.txt
+    - docs/artifacts/qa/T-012-qa.yaml
+    - 测试输出与覆盖率
+
+deliverables:
+  - 代码与单元测试
+  - fixtures
+  - 实现报告
+  - QA 报告
+
+risks:
+  - worktree 行为依赖 git 环境；需在测试中隔离临时仓库
+  - 路径安全边界需覆盖 symlink/../ 绝对路径
+
+rollback:
+  - 回退 workspace-manager 模块变更；不影响已发布 generate-only MVP

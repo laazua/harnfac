@@ -52,3 +52,19 @@ type HarnessGenerator interface {
 type Pipeline interface {
 	Run(ctx context.Context, in GoalInput, opts Options) (HarnessPackage, ValidationReport, error)
 }
+
+// WorkspaceManager prepares and cleans isolated execution workspaces.
+type WorkspaceManager interface {
+	Prepare(ctx context.Context, req WorkspaceRequest) (Workspace, error)
+	Cleanup(ctx context.Context, ws Workspace) error
+}
+
+// AgentRuntime executes an agent run inside a prepared workspace.
+type AgentRuntime interface {
+	Run(ctx context.Context, req AgentRunRequest) (AgentRunStatus, error)
+}
+
+// SchedulerOrchestrator schedules and executes orchestration plans.
+type SchedulerOrchestrator interface {
+	Orchestrate(ctx context.Context, req OrchestrationRequest) (OrchestrationReport, error)
+}

@@ -2,65 +2,59 @@
 
 ## Overall Goal
 
-开发 harnfac：输入自然语言项目目标，输出标准化、可验证、可被 Agent Orchestrator 加载的 Harness Package。MVP 只生成 Harness，不调度 Agent。
+开发 harnfac：输入自然语言项目目标，生成标准化、可验证、可被 Agent Orchestrator 加载的 Harness Package；并在 P1 MVP 基础上扩展 Agent Runtime/调度能力（Full Orchestrator），使 Agent 可被受控执行。
 
 ## Current Status
 
-- 阶段：P1 released
-- 状态：MVP 已获 Human 批准发布
-- 当前批次：B7（完成）
-- 当前任务：无
-- 质量分：93（B7）
+- 阶段：P2-runtime-development
+- 状态：P2 已发布（`v0.2.0-runtime`）；B8~B12 全部 accepted
+- 当前批次：B12（已完成）
+- 当前任务：T-016 runtime-integration（accepted）
+- 质量分：92
 
 ## Completed Work
 
-- 建立 `docs/harness/` 完整结构与入口 `harness.yaml`。
-- 定义全局数据契约、10 个模块契约和导入规则。
-- 定义依赖 DAG、数据流图、8 个执行批次。
-- 定义 Agent 角色、团队、工具权限。
-- 定义开发、评估、集成工作流。
-- 定义质量门与 14 条验收用例。
-- 初始化项目状态、决策记录和本交接文件。
-- T-001 core-domain：`go.mod`、43 个实体类型、10 个 Port、错误码、领域不变量与测试完成。
-- G1 自检通过：gofmt 干净、vet 通过、test/race 通过、覆盖率 93.1%。
-- T-001 独立 QA 最终 97/100，无 critical/high，已标记 accepted。
-- T-002 requirement-engine：accepted（92/100），QA 见 `docs/artifacts/qa/T-002-qa.yaml`。
-- T-003 contract-engine：accepted（93/100），QA 见 `docs/artifacts/qa/T-003-qa.yaml`。
-- T-004 architecture-engine：accepted（89/100），QA 见 `docs/artifacts/qa/T-004-qa.yaml`。
-- T-005 dependency-engine：accepted（90/100），QA 见 `docs/artifacts/qa/T-005-qa.yaml`。
-- T-006 module-engine：accepted（93/100），QA 见 `docs/artifacts/qa/T-006-qa.yaml`。
-- T-007 agent-designer：accepted（88/100），QA 见 `docs/artifacts/qa/T-007-qa.yaml`。
-- T-008 validation-engine：accepted（97/100），QA 见 `docs/artifacts/qa/T-008-qa.yaml`。
-- T-009 generator-engine：accepted（94/100），QA 见 `docs/artifacts/qa/T-009-qa.yaml`。
-- T-010 app：accepted（93/100），QA 见 `docs/artifacts/qa/T-010-qa.yaml`。
+- P1 MVP（B0-B7, T-001~T-011）accepted。
+- CR-002/ADR-017 批准：Full Orchestrator，Filesystem，Local process+worktree。
+- T-012 workspace-manager、T-013 agent-runtime、T-014 scheduler-orchestrator accepted。
+- T-014 调度器：JSON plan → DAG 层级调度、max_parallel、审批阻塞/批准 resume、重试、resume、filesystem 状态 + append-only 审计 + report.json。
+- T-015 app runtime CLI：
+  - `orchestrate --plan ... [--max-parallel --resume --workspace-base]`
+  - `approve --plan ... --task ... [--reject --by]`
+  - 退出码 0/4/6/7；USAGE 中英文同步。
+  - 证据：`docs/artifacts/implementation/T-015*`、`docs/artifacts/qa/T-015-qa.yaml`（pass, 91）。
+- T-016 集成验收：
+  - AT-15（DAG/并发）、AT-16（阻塞/批准/拒绝）、AT-17（resume 恢复）、AT-18（generate-only 回归）覆盖。
+  - 审计新增 `resume` 标记；execution-plan fixture 引用修正。
+  - 证据：`docs/artifacts/implementation/T-016*`、`docs/artifacts/qa/G3-runtime-acceptance.yaml`（92）。
 
 ## In Progress
 
-- 无。B1-B7 完成。
+- 无进行中任务；P2 批次已签收。
 
 ## Known Issues
 
-- pkg/schema 与 generator 输出为 MVP 派生格式；收紧范围按 ADR-016（需 CR+版本策略）。
-- LLM 接入按 ADR-015：openai_compatible + fixture；支持 `--llm-provider` 预设（deepseek/openai/openrouter/ollama/together/groq/siliconflow/moonshot）及 env/flags 配置。
+- T-014-F-001 (medium)：workspace/日志清理延后，长期运行累积。
+- T-014-F-002 (medium)：审批无 list/查看命令。
+- T-014-F-003 (low)：单进程 filesystem 状态，无跨进程锁。
+- T-015-F-001 (medium)：无法列出 pending 审批。
+- T-015-F-002 (low)：退出码 4 覆盖多种失败。
+- T-016-F-001 (medium)：崩溃恢复为状态模拟，未做真实 SIGKILL 注入。
+- T-016-F-002 (low)：并发断言依赖时间窗口。
+- T-012-F-001/002、T-013-F-001/002 仍在 follow-up（非阻塞）。
 
 ## Important Decisions
 
-- Go 1.27，标准库优先。
-- Contract-First，契约就绪即可并行，不等待上游代码。
-- 硬性校验由确定性代码完成，LLM 只生成候选。
-- 文件和结构化契约是 Agent 之间的正式通信协议。
-- 每个批次结束更新状态与交接；最多 3 轮修复，连续 2 轮无提升熔断。
+- ADR-017/CR-002：Full Orchestrator，Filesystem，Local process+worktree，generate-only 兼容。
+- 调度状态目录：`<plan-dir>/.harnfac/state/`；审批 `approvals.json`；审计 append-only `audit.jsonl`。
+- 默认 workspace 根：`<plan-dir>/.harnfac/workspaces`。
+- workspace 清理延后，优先保留运行日志用于审计。
 
 ## Next Steps
 
-1. 如需收紧 package/schema，按 ADR-016 立项并走 CR+G1/G3。
-2. 如需扩展 MVP 范围（Agent 调度/运行等），新增 ADR/CR 并走对应批次。
-
-## B7 Evidence
-
-- G2 smoke: `go build ./...` OK；`go vet ./...` OK；`go test ./...` OK；`go test -race ./...` OK。
-- CLI smoke（fixture）：`generate --goal testdata/projects/sample-web.md --out /tmp/harness-out` => passed true, score 100；`validate /tmp/harness-out` => passed true；重复生成 diff 无差异。
-- AT alignment smoke：3 个 sample（web/backend/cli）生成均含 `harness.yaml, contracts, dependencies, agents, workflows, validation`，manifest project_id 匹配；validate 通过。AT-06/07/08 draft fixtures 在 `testdata/fixtures/draft/` 验证失败（exit 4）并返回 findings。
+1. 收尾 follow-up（非阻塞）。
+2. 如需真实崩溃恢复保证，补 SIGKILL 注入测试（T-016-F-001）。
+3. 如需多人审批体验，补审批列表/查看命令（T-015-F-001）。
 
 ## Constraints
 

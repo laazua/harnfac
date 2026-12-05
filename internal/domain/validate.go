@@ -1115,3 +1115,297 @@ func (d HarnessDraft) Validate() error {
 	}
 	return nil
 }
+
+// Validate checks a workspace request.
+func (r WorkspaceRequest) Validate() error {
+	if err := requireID("workspace_request.project_id", r.ProjectID); err != nil {
+		return err
+	}
+	if err := requireID("workspace_request.task_id", r.TaskID); err != nil {
+		return err
+	}
+	if err := requireText("workspace_request.base_dir", r.BaseDir, CodeInvalidInput); err != nil {
+		return err
+	}
+	if strings.ContainsRune(r.BaseDir, '\\') {
+		return invalidf("workspace_request.base_dir %q must use forward slashes", r.BaseDir)
+	}
+	cleaned := path.Clean(r.BaseDir)
+	if cleaned == ".." || strings.HasPrefix(cleaned, "../") {
+		return invalidf("workspace_request.base_dir %q escapes root", r.BaseDir)
+	}
+	if r.Branch != "" && strings.TrimSpace(r.Branch) == "" {
+		return invalidf("workspace_request.branch must not be blank when set")
+	}
+	return nil
+}
+
+// Validate checks a prepared workspace.
+func (w Workspace) Validate() error {
+	if err := requireID("workspace.workspace_id", w.WorkspaceID); err != nil {
+		return err
+	}
+	if err := requireID("workspace.project_id", w.ProjectID); err != nil {
+		return err
+	}
+	if err := requireID("workspace.task_id", w.TaskID); err != nil {
+		return err
+	}
+	if err := requireText("workspace.path", w.Path, CodeContractViolation); err != nil {
+		return err
+	}
+	if !w.Status.Valid() {
+		return contractf("workspace.status %q is invalid", w.Status)
+	}
+	if w.CreatedAt.IsZero() {
+		return contractf("workspace.created_at is required")
+	}
+	if w.CleanupPolicy != "" && strings.TrimSpace(w.CleanupPolicy) == "" {
+		return contractf("workspace.cleanup_policy must not be blank when set")
+	}
+	return nil
+}
+
+// Validate checks an agent run request.
+func (r AgentRunRequest) Validate() error {
+	if err := requireID("agent_run_request.run_id", r.RunID); err != nil {
+		return err
+	}
+	if err := requireID("agent_run_request.task_id", r.TaskID); err != nil {
+		return err
+	}
+	if err := requireID("agent_run_request.agent_id", r.AgentID); err != nil {
+		return err
+	}
+	if err := requireID("agent_run_request.workspace_id", r.WorkspaceID); err != nil {
+		return err
+	}
+	if err := requireText("agent_run_request.workspace_path", r.WorkspacePath, CodeInvalidInput); err != nil {
+		return err
+	}
+	if strings.ContainsRune(r.WorkspacePath, '\\') {
+		return invalidf("agent_run_request.workspace_path %q must use forward slashes", r.WorkspacePath)
+	}
+	cleanedWS := path.Clean(r.WorkspacePath)
+	if cleanedWS == ".." || strings.HasPrefix(cleanedWS, "../") {
+		return invalidf("agent_run_request.workspace_path %q escapes root", r.WorkspacePath)
+	}
+	if len(r.Command) == 0 {
+		return invalidf("agent_run_request.command must not be empty")
+	}
+	for i, arg := range r.Command {
+		if strings.TrimSpace(arg) == "" {
+			return invalidf("agent_run_request.command[%d] must not be empty", i)
+		}
+	}
+	if r.TimeoutSeconds < 0 {
+		return invalidf("agent_run_request.timeout_seconds must be >= 0")
+	}
+	return nil
+}
+
+// Validate checks an agent run status.
+func (s AgentRunStatus) Validate() error {
+	if err := requireID("agent_run_status.run_id", s.RunID); err != nil {
+		return err
+	}
+	if err := requireID("agent_run_status.task_id", s.TaskID); err != nil {
+		return err
+	}
+	if !s.Status.Valid() {
+		return contractf("agent_run_status.status %q is invalid", s.Status)
+	}
+	if s.ExitCode != nil && *s.ExitCode < 0 {
+		return contractf("agent_run_status.exit_code must be >= 0")
+	}
+	if s.Status.Terminal() && s.FinishedAt.IsZero() {
+		return contractf("agent_run_status.finished_at is required for terminal status %q", s.Status)
+	}
+	if s.LogPath != "" {
+		if strings.ContainsRune(s.LogPath, '\\') {
+			return contractf("agent_run_status.log_path %q must use forward slashes", s.LogPath)
+		}
+		cleaned := path.Clean(s.LogPath)
+		if cleaned == ".." || strings.HasPrefix(cleaned, "../") {
+			return contractf("agent_run_status.log_path %q escapes root", s.LogPath)
+		}
+	}
+	return nil
+}
+
+// Validate checks an approval request.
+func (r ApprovalRequest) Validate() error {
+	if err := requireID("approval_request.approval_id", r.ApprovalID); err != nil {
+		return err
+	}
+	if err := requireID("approval_request.run_id", r.RunID); err != nil {
+		return err
+	}
+	if err := requireText("approval_request.reason", r.Reason, CodeContractViolation); err != nil {
+		return err
+	}
+	if !r.Status.Valid() {
+		return contractf("approval_request.status %q is invalid", r.Status)
+	}
+	if r.RequestedAt.IsZero() {
+		return contractf("approval_request.requested_at is required")
+	}
+	if r.Status != ApprovalStatusPending && r.DecidedAt.IsZero() {
+		return contractf("approval_request.decided_at is required for status %q", r.Status)
+	}
+	return nil
+}
+
+// Validate checks an audit event.
+func (e AuditEvent) Validate() error {
+	if err := requireID("audit_event.event_id", e.EventID); err != nil {
+		return err
+	}
+	if e.RunID != "" {
+		if err := requireID("audit_event.run_id", e.RunID); err != nil {
+			return err
+		}
+	}
+	if e.TaskID != "" {
+		if err := requireID("audit_event.task_id", e.TaskID); err != nil {
+			return err
+		}
+	}
+	if err := requireText("audit_event.type", e.Type, CodeContractViolation); err != nil {
+		return err
+	}
+	if err := requireText("audit_event.actor", e.Actor, CodeContractViolation); err != nil {
+		return err
+	}
+	if e.Timestamp.IsZero() {
+		return contractf("audit_event.timestamp is required")
+	}
+	return nil
+}
+
+// Validate checks an orchestration request.
+func (r OrchestrationRequest) Validate() error {
+	if err := requireID("orchestration_request.project_id", r.ProjectID); err != nil {
+		return err
+	}
+	if err := requireText("orchestration_request.plan_path", r.PlanPath, CodeInvalidInput); err != nil {
+		return err
+	}
+	if r.MaxParallel < 0 {
+		return invalidf("orchestration_request.max_parallel must be >= 0")
+	}
+	return nil
+}
+
+// Validate checks an orchestration report.
+func (r OrchestrationReport) Validate() error {
+	if err := requireID("orchestration_report.project_id", r.ProjectID); err != nil {
+		return err
+	}
+	if !r.Status.Valid() {
+		return contractf("orchestration_report.status %q is invalid", r.Status)
+	}
+	if err := requireText("orchestration_report.audit_log_path", r.AuditLogPath, CodeContractViolation); err != nil {
+		return err
+	}
+	for i, run := range r.Runs {
+		if err := run.Validate(); err != nil {
+			return fmt.Errorf("runs[%d]: %w", i, err)
+		}
+	}
+	for i, approval := range r.Approvals {
+		if err := approval.Validate(); err != nil {
+			return fmt.Errorf("approvals[%d]: %w", i, err)
+		}
+	}
+	return nil
+}
+
+// Validate checks a single orchestration task.
+func (t OrchestrationTask) Validate() error {
+	if err := requireID("orchestration_task.id", t.ID); err != nil {
+		return err
+	}
+	for i, dep := range t.DependsOn {
+		if err := requireID(fmt.Sprintf("orchestration_task.depends_on[%d]", i), dep); err != nil {
+			return err
+		}
+		if dep == t.ID {
+			return contractf("orchestration_task %q depends on itself", t.ID)
+		}
+	}
+	if err := requireID("orchestration_task.agent_id", t.AgentID); err != nil {
+		return err
+	}
+	if len(t.Command) == 0 {
+		return contractf("orchestration_task %q command must not be empty", t.ID)
+	}
+	for i, arg := range t.Command {
+		if strings.TrimSpace(arg) == "" {
+			return contractf("orchestration_task %q command[%d] must not be empty", t.ID, i)
+		}
+	}
+	if t.MaxAttempts < 0 {
+		return contractf("orchestration_task %q max_attempts must be >= 0", t.ID)
+	}
+	if t.TimeoutSeconds < 0 {
+		return contractf("orchestration_task %q timeout_seconds must be >= 0", t.ID)
+	}
+	return nil
+}
+
+// Validate checks an orchestration plan: unique IDs, known dependencies, no cycles.
+func (p OrchestrationPlan) Validate() error {
+	if err := requireID("orchestration_plan.project_id", p.ProjectID); err != nil {
+		return err
+	}
+	if len(p.Tasks) == 0 {
+		return contractf("orchestration_plan.tasks must not be empty")
+	}
+	byID := make(map[string]OrchestrationTask, len(p.Tasks))
+	for i, task := range p.Tasks {
+		if err := task.Validate(); err != nil {
+			return fmt.Errorf("tasks[%d]: %w", i, err)
+		}
+		if _, ok := byID[task.ID]; ok {
+			return contractf("orchestration_plan contains duplicate task %q", task.ID)
+		}
+		byID[task.ID] = task
+	}
+	indegree := make(map[string]int, len(p.Tasks))
+	children := make(map[string][]string, len(p.Tasks))
+	for id := range byID {
+		indegree[id] = 0
+	}
+	for _, task := range p.Tasks {
+		for _, dep := range task.DependsOn {
+			if _, ok := byID[dep]; !ok {
+				return contractf("orchestration_task %q depends on unknown task %q", task.ID, dep)
+			}
+			indegree[task.ID]++
+			children[dep] = append(children[dep], task.ID)
+		}
+	}
+	queue := make([]string, 0, len(p.Tasks))
+	for id, deg := range indegree {
+		if deg == 0 {
+			queue = append(queue, id)
+		}
+	}
+	visited := 0
+	for len(queue) > 0 {
+		id := queue[0]
+		queue = queue[1:]
+		visited++
+		for _, child := range children[id] {
+			indegree[child]--
+			if indegree[child] == 0 {
+				queue = append(queue, child)
+			}
+		}
+	}
+	if visited != len(p.Tasks) {
+		return contractf("orchestration_plan contains a dependency cycle")
+	}
+	return nil
+}

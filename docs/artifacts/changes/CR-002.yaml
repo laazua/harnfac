@@ -1,0 +1,46 @@
+cr_id: CR-002
+title: 扩展 MVP 范围：引入 Agent Runtime/调度能力
+status: accepted
+requested_by: Human request (session)
+created_at: "2026-12-04"
+approval:
+  authority: human
+  status: approved
+  approved_at: "2026-12-04"
+  note: Human 在会话中批准范围扩展；里程碑=Full Orchestrator，状态=Filesystem，执行隔离=Local process+worktree。
+
+problem: |
+  当前项目按 ADR-002/ADR-008 为 generate-only MVP：只生成 Harness Package，不调度/运行 Agent。
+  用户要求扩展到包含 Agent Runtime/调度，需要在不破坏现有 generate 能力的前提下，
+  定义运行时领域模型、调度策略、状态持久化、安全边界与验收标准。
+
+change: |
+  提议新增 Runtime/调度能力（具体边界待批准）：
+  - 新增 ADR 定义范围、执行模型、状态存储、审批/安全策略。
+  - 更新 harness.yaml scope/principles/status 及相关架构/依赖/工作流/验收文档。
+  - 在 contracts/global-schema.yaml 增加运行时实体与 Port（待契约评审）。
+  - 在 contracts/module-contracts.yaml 新增模块契约（候选：scheduler-orchestrator、agent-runtime、workspace-manager；最终拆分待评审）。
+  - 新增执行批次与 G1/G2/G3 验收用例，按 development workflow 实现。
+
+impact:
+  - docs/harness/harness.yaml: scope/status/principles/modules/references 可能变更
+  - docs/harness/state/DECISIONS.md: 新增 ADR，更新 ADR-002/ADR-008 状态或补充后续 ADR
+  - docs/harness/contracts/global-schema.yaml: 新增 runtime/scheduling 实体、Port、不变量
+  - docs/harness/contracts/module-contracts.yaml: 新增模块契约；app 契约可能扩展
+  - docs/harness/architecture/*.yaml|md: 架构、模块图、技术栈更新
+  - docs/harness/dependencies/*.json|yaml: DAG/数据流/执行计划更新
+  - docs/harness/agents/*.yaml: 团队与权限可能调整
+  - docs/harness/workflows/*.yaml: 开发/评估/集成流程纳入 runtime
+  - docs/harness/validation/*.yaml: 质量门与验收用例扩展
+  - internal/domain + 新 engine/app 代码与测试
+  - README/docs/USAGE: CLI/能力说明更新
+
+verification:
+  - CR 批准后才可修改 frozen 契约/实现
+  - 新模块按 G1：gofmt/go vet/go test/go test -race
+  - 集成按 G2，全量验收按 G3
+  - generate-only 既有 AT/CLI 行为保持兼容（除非另经批准）
+
+rollback: |
+  若未批准或中止，保留现有 generate-only MVP；不合并 runtime 相关契约与代码变更。
+  若批准后需回退，按版本策略撤回 scope 变更并恢复已发布 generate-only 行为。

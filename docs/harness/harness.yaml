@@ -4,14 +4,15 @@ project:
   name: harnfac
   goal: >
     根据用户输入的自然语言项目目标，生成一套标准化、可验证、可被 Agent
-    Orchestrator 加载的 Harness Package，使后续 AI Agent 能按契约并行开发。
-  scope: generate
+    Orchestrator 加载的 Harness Package，并提供本地 Agent Runtime/调度能力，
+    使后续 AI Agent 能按契约并行开发与受控执行。
+  scope: generate_and_orchestrate
   target_projects: general
   decision_mode: hybrid
   language: go
   go_version: "1.27"
   module_root: internal
-  status: bootstrap
+  status: implementing
 
 principles:
   - contract-first
@@ -20,6 +21,9 @@ principles:
   - independent-evaluation
   - deterministic-validation
   - file-based-handoff
+  - controlled-execution
+  - auditable-runtime
+  - human-approval-for-risk
 
 execution:
   max_parallel_teams: 3
@@ -88,10 +92,28 @@ modules:
     depends_on: [core-domain, validation-engine]
     contract: contracts/module-contracts.yaml#generator-engine
 
+  - id: workspace-manager
+    path: internal/engine/workspace
+    team: team-runtime
+    depends_on: [core-domain]
+    contract: contracts/module-contracts.yaml#workspace-manager
+
+  - id: agent-runtime
+    path: internal/engine/runtime
+    team: team-runtime
+    depends_on: [core-domain, workspace-manager]
+    contract: contracts/module-contracts.yaml#agent-runtime
+
+  - id: scheduler-orchestrator
+    path: internal/engine/scheduler
+    team: team-runtime
+    depends_on: [core-domain, agent-runtime, workspace-manager, dependency-engine, validation-engine]
+    contract: contracts/module-contracts.yaml#scheduler-orchestrator
+
   - id: app
     path: internal/app
     team: team-integration
-    depends_on: [core-domain, requirement-engine, architecture-engine, module-engine, contract-engine, dependency-engine, agent-designer, validation-engine, generator-engine]
+    depends_on: [core-domain, requirement-engine, architecture-engine, module-engine, contract-engine, dependency-engine, agent-designer, validation-engine, generator-engine, workspace-manager, agent-runtime, scheduler-orchestrator]
     contract: contracts/module-contracts.yaml#app
 
 references:

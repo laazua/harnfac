@@ -1,0 +1,38 @@
+task_id: T-012
+module: workspace-manager
+batch: B8
+status: passed
+reviewed_at: "2026-12-04"
+reviewer: evaluator-agent (session)
+score: 90
+
+summary:
+  - WorkspaceManager 最小实现满足路径隔离、base 匹配、生命周期清理的核心契约。
+  - domain runtime 类型/Port/校验已落地并通过测试。
+
+evidence:
+  commands:
+    - gofmt -l internal/domain internal/engine/workspace
+    - go vet ./...
+    - go test ./...
+    - go test -race ./internal/domain/... ./internal/engine/workspace/...
+  artifacts:
+    - docs/artifacts/implementation/T-012.md
+    - docs/artifacts/implementation/T-012-selfcheck.txt
+
+findings:
+  - id: T-012-F-001
+    severity: medium
+    title: git worktree 分支/复用场景测试不足
+    detail: 当前仅实现最小 worktree add/remove；未覆盖已有 worktree 复用、branch 冲突、symlink escape 全面校验。
+    recommendation: B9/B10 集成前补充 fixtures 与集成测试。
+  - id: T-012-F-002
+    severity: low
+    title: runtime fixtures 未落盘
+    detail: Sprint 提到的 testdata/fixtures/runtime/workspace-*.yaml 尚未创建。
+    recommendation: 补充 fixture 文件并纳入 validation。
+
+decision:
+  pass: true
+  block_release: false
+  requires_followup: true

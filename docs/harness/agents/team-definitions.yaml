@@ -70,7 +70,7 @@ teams:
 
   - id: team-integration
     modules: [app, integration]
-    active_batches: [B6, B7]
+    active_batches: [B6, B7, B11, B12]
     roles:
       planner: planner
       generator: generator
@@ -84,6 +84,22 @@ teams:
       - CLI 端到端通过
       - 全量测试与验收通过
       - 状态与交接文件已更新
+
+  - id: team-runtime
+    modules: [workspace-manager, agent-runtime, scheduler-orchestrator]
+    active_batches: [B8, B9, B10]
+    roles:
+      planner: planner
+      generator: generator
+      evaluator: evaluator
+    budget:
+      max_context_tokens: 180000
+      max_fix_rounds: 3
+      max_wall_clock_minutes: 360
+    exit:
+      - workspace 隔离与路径安全测试通过
+      - agent 运行/超时/取消/恢复测试通过
+      - 调度、审批、重试熔断、审计测试通过
 
 rules:
   - Generator 与 Evaluator 不得是同一个 Agent 会话。

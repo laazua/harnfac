@@ -82,6 +82,28 @@ HARNFAC_LLM_MODEL=deepseek-chat \
 ./harnfac export <package-dir> --format json|yaml
 ```
 
+### orchestrate
+
+执行运行时编排计划（本地 Agent 任务的 DAG）。
+
+```bash
+./harnfac orchestrate --plan plan.json [--project id] [--max-parallel n] [--resume] [--workspace-base dir]
+```
+
+- 状态写入 `<plan-dir>/.harnfac/state/`（`audit.jsonl`、`report.json`、`tasks/*.json`）。
+- 默认 workspace 根目录：`<plan-dir>/.harnfac/workspaces`。
+- 等待审批返回退出码 `7`；任务失败返回 `4`。
+
+### approve
+
+批准或拒绝被审批门阻塞的任务。
+
+```bash
+./harnfac approve --plan plan.json --task <task-id> [--reject] [--by name]
+```
+
+批准后重新执行 `orchestrate --plan plan.json --resume`。
+
 ## 快速开始（Fixture 模式）
 
 无需真实 LLM。
@@ -123,7 +145,8 @@ HARNFAC_LLM_FIXTURE="testdata/llm/pipeline-req.json,testdata/llm/pipeline-arch.j
 
 ## 限制
 
-- MVP 为 generate-only，不运行 Agent。
-- 真实生成质量依赖所配置的 LLM。
+- 生成在固定 fixture 下可复现；真实质量依赖所配置的 LLM。
+- Runtime 为本地单进程（process + worktree）+ filesystem 状态，不支持分布式调度。
+- workspace 与运行日志默认保留用于审计，尚未自动清理。
 - `validate` 做 package/draft 检查，不是从任意包格式重建完整 draft 的全量重验。
 - 残留 low/medium findings 见 `docs/harness/state/HANDOFF.md`。

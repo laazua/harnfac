@@ -1,0 +1,17 @@
+task_id: T-014
+reviewer_role: evaluator
+decision: approved
+reviewed_at: "2026-12-05"
+checks:
+  - requirement: 契约完整性
+    result: pass
+    note: 覆盖 scope/inputs/outputs/dependencies/success/failure/verification/deliverables/risks/rollback。
+  - requirement: 可验证性
+    result: pass
+    note: DAG/并发/审批/重试/resume 均有可测断言。
+  - requirement: 范围控制
+    result: pass
+    note: 限定 scheduler-orchestrator；CLI 与分布式能力后置。
+notes:
+  - 审批阻塞与 resume 需共用同一 filesystem 状态目录。
+  - 审计日志 append-only，任务状态每次变更后落盘。

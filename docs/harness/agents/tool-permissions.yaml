@@ -36,6 +36,9 @@ roles:
         - "git diff"
         - "git add"
         - "git commit"
+        - "git worktree add"
+        - "git worktree list"
+        - "git worktree remove"
       deny:
         - "git push"
         - "git push --force"
@@ -102,6 +105,9 @@ roles:
         - "git add"
         - "git commit"
         - "git merge"
+        - "git worktree add"
+        - "git worktree list"
+        - "git worktree remove"
       deny:
         - "git push"
         - "git reset --hard"

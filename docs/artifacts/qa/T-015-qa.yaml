@@ -1,0 +1,39 @@
+task_id: T-015
+module: app (runtime extension)
+batch: B11
+status: passed
+reviewed_at: "2026-12-05"
+reviewer: evaluator-agent (session)
+score: 91
+
+summary:
+  - orchestrate/approve 命令、退出码、help 与文档均已落地。
+  - 审批阻塞→批准→resume 全链路有 CLI 测试。
+  - generate/validate/graph/export 回归通过。
+
+evidence:
+  commands:
+    - gofmt -l .
+    - go vet ./...
+    - go test ./...
+    - go test -race ./internal/domain/... ./internal/engine/... ./internal/app/...
+  artifacts:
+    - docs/artifacts/implementation/T-015.md
+    - docs/artifacts/implementation/T-015-selfcheck.txt
+
+findings:
+  - id: T-015-F-001
+    severity: medium
+    title: 审批无列表/查看命令
+    detail: 只能对已知 task id 执行 approve，无法列出 pending 审批。
+    recommendation: 后续增加 `approvals list` 或报告字段直接给出待批任务。
+  - id: T-015-F-002
+    severity: low
+    title: 退出码 4 覆盖多种失败
+    detail: 失败/超时/取消都映射为 4，脚本难以区分。
+    recommendation: 需要时细分退出码并同步文档。
+
+decision:
+  pass: true
+  block_release: false
+  requires_followup: true

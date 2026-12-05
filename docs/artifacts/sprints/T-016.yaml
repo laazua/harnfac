@@ -1,0 +1,65 @@
+task_id: T-016
+module_id: integration
+contract_version: "1.1.0"
+batch: B12
+owner: team-integration
+status: approved
+
+scope:
+  in:
+    - AT-15~AT-18 集成验收：DAG/并发、审批阻塞与拒绝、崩溃恢复、generate-only 回归
+    - 全量 go test -race ./...
+    - CLI smoke（orchestrate/approve + 既有命令）
+    - PROJECT_STATE/HANDOFF/质量门同步，输出 G3 验收报告
+  out:
+    - 新功能、分布式调度、外部状态存储
+    - 性能压测、混沌测试
+
+inputs:
+  - internal/engine/scheduler、internal/engine/runtime、internal/engine/workspace
+  - internal/app runtime CLI
+  - docs/harness/validation/acceptance-tests.yaml#AT-15~AT-18
+
+outputs:
+  - 集成测试
+  - docs/artifacts/implementation/T-016.md
+  - docs/artifacts/implementation/T-016-selfcheck.txt
+  - docs/artifacts/qa/T-016-qa.yaml
+  - docs/artifacts/qa/G3-runtime-acceptance.yaml
+
+dependencies:
+  - applies: workspace-manager, agent-runtime, scheduler-orchestrator, app runtime extension
+
+success_criteria:
+  - 任务按 DAG 调度且并发不超过 max_parallel
+  - 未批准不执行；批准后可继续；拒绝后任务失败并留审计
+  - 已有落盘状态时 resume 不重复执行成功任务
+  - generate/validate/graph/export 回归通过
+  - gofmt/go vet/go test/go test -race ./... 全绿
+  - 无 critical/high 未解决项，质量分 >= 85
+
+failure_criteria:
+  - 任一 AT-15~AT-18 失败
+  - race 检测到数据竞争
+  - 伪造证据或跳过失败用例
+
+verification:
+  commands:
+    - gofmt -l .
+    - go vet ./...
+    - go test ./...
+    - go test -race ./...
+  evidence:
+    - docs/artifacts/implementation/T-016-selfcheck.txt
+    - docs/artifacts/qa/G3-runtime-acceptance.yaml
+
+deliverables:
+  - 集成测试与证据
+  - G3 验收报告
+
+risks:
+  - 并发/时间相关断言可能 flaky；使用计数与宽松上限
+  - 既有 P1 回归依赖 fixture，需保持 fixture 稳定
+
+rollback:
+  - 仅回退集成测试/验收文档，不影响运行时实现

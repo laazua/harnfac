@@ -18,7 +18,10 @@ import (
 	"harnfac/internal/engine/generator"
 	"harnfac/internal/engine/module"
 	"harnfac/internal/engine/requirement"
+	"harnfac/internal/engine/runtime"
+	"harnfac/internal/engine/scheduler"
 	"harnfac/internal/engine/validation"
+	"harnfac/internal/engine/workspace"
 	"harnfac/internal/llm"
 
 	"gopkg.in/yaml.v3"
@@ -54,11 +57,13 @@ Usage:
   harnfac <command> [options]
 
 Commands:
-  generate   Generate a Harness Package from a goal
-  validate   Validate a package directory or draft file
-  graph      Output dependency and data-flow graphs from a package
-  export     Export package manifest as JSON or YAML
-  help       Show help for a command
+  generate     Generate a Harness Package from a goal
+  validate     Validate a package directory or draft file
+  graph        Output dependency and data-flow graphs from a package
+  export       Export package manifest as JSON or YAML
+  orchestrate  Execute a runtime orchestration plan
+  approve      Approve or reject a blocked task
+  help         Show help for a command
 
 Use "harnfac help <command>" for command details.
 
@@ -116,6 +121,31 @@ const exportHelp = `Usage:
 Export package manifest. Default format: json.
 `
 
+const orchestrateHelp = `Usage:
+  harnfac orchestrate --plan <plan.json> [options]
+
+Execute a runtime orchestration plan (DAG of agent tasks).
+
+Options:
+  --plan <file>            Orchestration plan JSON (required)
+  --project <id>           Project id (defaults to plan project_id)
+  --max-parallel <n>       Max concurrent tasks (default 3)
+  --resume                 Skip tasks already succeeded
+  --workspace-base <dir>   Workspace root (default <plan-dir>/.harnfac/workspaces)
+
+Exit codes:
+  0  All tasks succeeded
+  4  A task failed/timed out/canceled
+  6  I/O failure
+  7  Blocked awaiting approval
+`
+
+const approveHelp = `Usage:
+  harnfac approve --plan <plan.json> --task <task-id> [--reject] [--by <name>]
+
+Approve or reject a task that is blocked by an approval gate.
+`
+
 func commandHelp(cmd string) (string, bool) {
 	switch cmd {
 	case "generate":
@@ -126,6 +156,10 @@ func commandHelp(cmd string) (string, bool) {
 		return graphHelp, true
 	case "export":
 		return exportHelp, true
+	case "orchestrate":
+		return orchestrateHelp, true
+	case "approve":
+		return approveHelp, true
 	default:
 		return "", false
 	}
@@ -145,6 +179,10 @@ func RunCLI(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runGraph(ctx, args[1:], stdout, stderr)
 	case "export":
 		return runExport(ctx, args[1:], stdout, stderr)
+	case "orchestrate":
+		return runOrchestrate(ctx, args[1:], stdout, stderr)
+	case "approve":
+		return runApprove(ctx, args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		if len(args) > 1 {
 			if h, ok := commandHelp(args[1]); ok {
@@ -591,4 +629,102 @@ func runExport(_ context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintln(stderr, "unsupported format: "+*format)
 	return 2
+}
+
+func runOrchestrate(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if hasHelpArg(args) {
+		fmt.Fprint(stdout, orchestrateHelp)
+		return 0
+	}
+	fs := flag.NewFlagSet("orchestrate", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	plan := fs.String("plan", "", "orchestration plan JSON")
+	project := fs.String("project", "", "project id (defaults to plan project_id)")
+	maxParallel := fs.Int("max-parallel", 0, "max concurrent tasks")
+	resume := fs.Bool("resume", false, "skip tasks already succeeded")
+	wsBase := fs.String("workspace-base", "", "workspace root")
+	if err := fs.Parse(reorderArgs(args, map[string]bool{"plan": true, "project": true, "max-parallel": true, "workspace-base": true})); err != nil {
+		return 2
+	}
+	if strings.TrimSpace(*plan) == "" {
+		fmt.Fprintln(stderr, "orchestrate requires --plan")
+		return 2
+	}
+	planPath, err := filepath.Abs(*plan)
+	if err != nil {
+		fmt.Fprintln(stderr, err.Error())
+		return 2
+	}
+	projectID := strings.TrimSpace(*project)
+	if projectID == "" {
+		b, err := os.ReadFile(planPath)
+		if err != nil {
+			e := domain.WrapError(domain.CodeIOFailure, "read plan", err)
+			fmt.Fprintln(stderr, e.Error())
+			return ExitCode(e)
+		}
+		var p domain.OrchestrationPlan
+		if err := json.Unmarshal(b, &p); err != nil {
+			e := domain.WrapError(domain.CodeInvalidInput, "parse plan", err)
+			fmt.Fprintln(stderr, e.Error())
+			return ExitCode(e)
+		}
+		projectID = p.ProjectID
+	}
+	base := strings.TrimSpace(*wsBase)
+	if base == "" {
+		base = filepath.Join(filepath.Dir(planPath), ".harnfac", "workspaces")
+	}
+	s := scheduler.New(workspace.New(base), runtime.New(), base)
+	report, err := s.Orchestrate(ctx, domain.OrchestrationRequest{
+		ProjectID:   projectID,
+		PlanPath:    planPath,
+		MaxParallel: *maxParallel,
+		Resume:      *resume,
+	})
+	if err != nil {
+		fmt.Fprintln(stderr, err.Error())
+		return ExitCode(err)
+	}
+	_ = json.NewEncoder(stdout).Encode(report)
+	switch report.Status {
+	case domain.RunStatusSucceeded:
+		return 0
+	case domain.RunStatusBlockedApproval:
+		return 7
+	default:
+		return 4
+	}
+}
+
+func runApprove(_ context.Context, args []string, stdout, stderr io.Writer) int {
+	if hasHelpArg(args) {
+		fmt.Fprint(stdout, approveHelp)
+		return 0
+	}
+	fs := flag.NewFlagSet("approve", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	plan := fs.String("plan", "", "orchestration plan JSON")
+	task := fs.String("task", "", "task id")
+	reject := fs.Bool("reject", false, "reject instead of approve")
+	by := fs.String("by", "human", "decider identity")
+	if err := fs.Parse(reorderArgs(args, map[string]bool{"plan": true, "task": true, "by": true})); err != nil {
+		return 2
+	}
+	if strings.TrimSpace(*plan) == "" || strings.TrimSpace(*task) == "" {
+		fmt.Fprintln(stderr, "approve requires --plan and --task")
+		return 2
+	}
+	planPath, err := filepath.Abs(*plan)
+	if err != nil {
+		fmt.Fprintln(stderr, err.Error())
+		return 2
+	}
+	approval, err := scheduler.ResolveApproval(planPath, *task, !*reject, *by)
+	if err != nil {
+		fmt.Fprintln(stderr, err.Error())
+		return ExitCode(err)
+	}
+	_ = json.NewEncoder(stdout).Encode(approval)
+	return 0
 }

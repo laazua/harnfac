@@ -1,0 +1,49 @@
+schema_version: acceptance-report/v1
+project: harnfac
+gate: G3-runtime
+date: "2026-12-05"
+runner: evaluator-agent (session)
+environment:
+  - linux, go1.27, no network
+  - temp dirs via t.TempDir()
+  - local process runtime (bash commands), filesystem state
+
+tests:
+  - id: AT-15
+    priority: critical
+    status: passed
+    evidence:
+      - "scheduler_test.go: linear DAG order, max_parallel=2 observed <=2, audit keyed by task_id"
+  - id: AT-16
+    priority: critical
+    status: passed
+    evidence:
+      - "CLI: approval_required => exit 7, task not executed"
+      - "approve => resume exit 0, task executed"
+      - "approve --reject => resume exit 4, audit contains approval_rejected"
+  - id: AT-17
+    priority: high
+    status: passed
+    evidence:
+      - "pre-seeded succeeded task skipped on --resume; dependent task executed"
+      - "audit orchestration_started includes resume:true"
+  - id: AT-18
+    priority: high
+    status: passed
+    evidence:
+      - "app cli_test: generate/validate/graph/export exit 0 on fixture chain"
+
+gates:
+  gofmt: pass
+  go_vet: pass
+  go_test: pass
+  go_test_race: pass
+
+decision:
+  accepted: true
+  accepted_by: Human
+  accepted_at: "2026-12-05"
+  block_release: false
+  score: 92
+  notes:
+    - 无 critical/high 未解决项；follow-up 见 T-012~T-016 QA。

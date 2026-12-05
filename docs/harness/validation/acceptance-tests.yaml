@@ -152,6 +152,45 @@ tests:
       - 能说出当前批次、已完成任务、阻塞项、下一步
       - 不需要依赖旧对话
 
+  - id: AT-15
+    priority: critical
+    title: Runtime DAG 调度与并发限制
+    given: 一个合法的 Runtime 执行计划，包含依赖任务与 max_parallel=2
+    when: 执行 orchestrate
+    then:
+      - 任务按 DAG 依赖顺序调度
+      - 同时运行任务数不超过 max_parallel
+      - 状态与审计日志可通过 run_id/task_id 追踪
+
+  - id: AT-16
+    priority: critical
+    title: 审批门阻塞与恢复
+    given: 一个包含 approval_required 操作的执行计划
+    when: 执行 orchestrate，先不批准，再批准/拒绝
+    then:
+      - 未批准前操作不执行，状态为 blocked_approval
+      - 批准后可继续执行
+      - 拒绝后任务终止并记录审计事件
+
+  - id: AT-17
+    priority: high
+    title: 崩溃恢复
+    given: 编排执行中途进程中断，filesystem 已有落盘状态
+    when: 重新启动 orchestrate --resume
+    then:
+      - 从 filesystem 状态恢复未完成任务
+      - 已完成任务不重复执行（除非显式重试策略允许）
+      - 恢复过程写入审计事件
+
+  - id: AT-18
+    priority: high
+    title: generate-only 回归
+    given: 已有 P1 样例目标与 fixtures
+    when: 执行 generate/validate/graph
+    then:
+      - 行为与 P1 基线兼容
+      - 既有验收用例 AT-01~AT-14 不回归
+
 report:
   required:
     - test_id

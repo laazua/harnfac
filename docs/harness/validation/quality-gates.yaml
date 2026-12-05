@@ -63,6 +63,8 @@ gates:
       - golden package 一致
       - 同一输入重复生成结果稳定
       - CLI 端到端通过
+      - Runtime smoke（如已进入 P2 批次）通过
+      - generate-only 回归不破坏
       - 质量分 >= 85
       - 无 critical/high
     commands:
@@ -75,16 +77,16 @@ gates:
 
   G3:
     name: Release Gate
-    applies_to: MVP 发布
+    applies_to: 发布/里程碑验收
     checks:
-      - acceptance-tests 全部通过
+      - acceptance-tests 全部通过（含适用的 runtime AT）
       - 质量分 >= 85
       - 无 critical/high
       - 文档、状态、决策、交接已更新
       - 无未解决 blocking question
       - Human Approver 批准
     exit:
-      - 可交付 harnfac MVP
+      - 可交付当前里程碑
 
 quality_score:
   weights:

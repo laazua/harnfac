@@ -11,10 +11,10 @@
 
 ## ADR-002 MVP 只生成 Harness
 
-- 状态：accepted
+- 状态：accepted（MVP 阶段历史决策；scope 由 ADR-017 扩展）
 - 背景：生成、执行、编排同时做会扩大失败面。
 - 决定：MVP 只接收项目目标并输出 Harness Package，不启动 Agent。
-- 后果：先保证产物质量与可验证性；执行能力后续迭代。
+- 后果：先保证产物质量与可验证性；执行能力后续迭代。2026-12-04 起按 ADR-017/CR-002 扩展 Runtime/调度范围。
 
 ## ADR-003 契约优先于代码
 
@@ -53,13 +53,13 @@
 
 ## ADR-008 产品方向确认
 
-- 状态：accepted（2026-12-04 Human 确认）
+- 状态：accepted（2026-12-04 Human 确认；generate-only 方向由 ADR-017 扩展）
 - 背景：ADR-008 原为 provisional；MVP 已发布并通过 G3 验收。
 - 决定：
   - 范围：只生成 Harness Package（generate-only），不调度/运行 Agent。
   - 目标项目：通用软件项目。
   - 决策方式：默认自动，重大不确定性请求确认。
-- 后果：范围变更需更新 `docs/harness/harness.yaml`、本文件并走审批；Agent 执行能力作为后续范围另行立项。
+- 后果：范围变更需更新 `docs/harness/harness.yaml`、本文件并走审批；Agent 执行能力作为后续范围另行立项。2026-12-04 已由 ADR-017/CR-002 批准扩展到 Runtime/调度。
 
 ## ADR-009 批次结束做 Context Reset
 
@@ -127,3 +127,31 @@
   - `schema_version` 作为兼容性标识；破坏性格式变更需 bump major/schema version，并提供迁移说明。
   - 本阶段不强制发布独立 JSON Schema 文件集；后续若收紧，需 CR/ADR 更新 `pkg/schema`、generator、validate、golden package、docs 与 G1/G3 测试。
 - 后果：MVP 格式可用且有明确边界；格式收紧工作进入后续迭代，不阻塞当前发布。
+
+## ADR-017 Agent Runtime/调度范围扩展
+
+- 状态：accepted（2026-12-04 Human 批准）
+- 背景：用户要求将项目从 generate-only 扩展到包含 Agent Runtime/调度。ADR-002/ADR-008 将执行能力排除在 MVP 外，现需正式扩展范围。
+- 决定：
+  - 范围：**Full Orchestrator** 首个里程碑——包含 Agent Runtime、Scheduler/Orchestrator、workspace 隔离、并发队列、重试/熔断、人工审批、恢复、审计。
+  - 执行模型：**Local process + git worktree** 隔离；Agent 通过文件协议/Harness Package 交互。
+  - 状态持久化：**Filesystem**（结构化文件/JSON/YAML + append-only 审计日志）；后续如需多实例再评估 SQLite/Postgres/NATS。
+  - 安全边界：命令执行受 tool-permissions/审批策略约束；密钥不落仓库；破坏性操作需人工审批；worktree 隔离默认启用。
+  - 兼容性：现有 `generate/validate/graph` CLI 与 generate-only 包格式保持兼容；Runtime 能力通过新命令/新 schema version 演进。
+  - 交付方式：按 CR-002 走契约优先、分批实现、G1/G2/G3 验收。
+- 后果：ADR-002/ADR-008 的 generate-only 限制被本 ADR 扩展；ADR-006 仍适用于 generate-only MVP 存储，但 Runtime 状态采用 filesystem-first（后续若引入 DB/NATS 需新 ADR）。需更新 harness.yaml、contracts、architecture、dependencies、agents、workflows、validation、state。
+- 关联：CR-002
+
+## ADR-018 P2 Runtime 发布批准（G3 Runtime）
+
+- 状态：accepted
+- 日期：2026-12-05
+- 批准人：Human Approver
+- 背景：B8-B12 完成（workspace-manager、agent-runtime、scheduler-orchestrator、app runtime CLI、integration），G3 Runtime 验收已执行。
+- 决定：批准 harnfac P2 Full Orchestrator（本地 process + worktree，filesystem 状态）发布，标签 `v0.2.0-runtime`。
+- 证据：
+  - `docs/artifacts/qa/G3-runtime-acceptance.yaml`（AT-15~AT-18 全部 passed）
+  - `docs/artifacts/implementation/T-012-selfcheck.txt` ~ `T-016-selfcheck.txt`
+  - `go vet ./...`、`go test ./...`、`go test -race ./...`、`go build ./...` 全绿
+- 兼容性：`generate/validate/graph/export` 行为与 P1 一致；新增 `orchestrate`/`approve` 命令与退出码 0/4/6/7。
+- 后果：可进入发布/打标签流程；残留 follow-up 按 HANDOFF 清单后续处理，不阻塞本次发布。

@@ -6,12 +6,13 @@
 
 ```yaml
 project: harnfac
-phase: P1-released
-status: release
-current_batch: B7
-current_task: integration
-quality_score: 93
-last_updated: "2026-12-04"
+phase: P2-runtime-development
+status: accepted
+current_batch: B12
+current_task: T-016-runtime-integration
+quality_score: 92
+last_release: P2-runtime-orchestrator (2026-12-05, v0.2.0-runtime)
+last_updated: "2026-12-05"
 ```
 
 ## Batch Progress
@@ -26,6 +27,11 @@ last_updated: "2026-12-04"
 | B5 | generator-engine | accepted | G1 |
 | B6 | app | accepted | G2 |
 | B7 | integration | accepted | G3 |
+| B8 | workspace-manager | accepted | G1 |
+| B9 | agent-runtime | accepted | G1 |
+| B10 | scheduler-orchestrator | accepted | G1 |
+| B11 | app (runtime extension) | accepted | G2 |
+| B12 | integration (runtime acceptance) | accepted | G3 |
 
 ## Tasks
 
@@ -42,23 +48,27 @@ last_updated: "2026-12-04"
 | T-009 | generator-engine | B5 | accepted | team-output | docs/artifacts/qa/T-009-qa.yaml |
 | T-010 | app | B6 | accepted | team-integration | docs/artifacts/qa/T-010-qa.yaml |
 | T-011 | integration | B7 | accepted | team-integration | docs/artifacts/qa/G3-acceptance.yaml |
+| T-012 | workspace-manager | B8 | accepted | team-runtime | docs/artifacts/qa/T-012-qa.yaml |
+| T-013 | agent-runtime | B9 | accepted | team-runtime | docs/artifacts/qa/T-013-qa.yaml |
+| T-014 | scheduler-orchestrator | B10 | accepted | team-runtime | docs/artifacts/qa/T-014-qa.yaml |
+| T-015 | app-runtime-extension | B11 | accepted | team-integration | docs/artifacts/qa/T-015-qa.yaml |
+| T-016 | runtime-integration | B12 | accepted | team-integration | docs/artifacts/qa/G3-runtime-acceptance.yaml |
 
 ## Current Work
 
-- B1-B7 完成。Generator 输出对齐 harness package 布局（harness.yaml/contracts/dependencies/agents/workflows/validation/...）；AT-01/02 smoke 通过，AT-06/07/08 draft fixtures 就绪并按预期失败。
+- P2 批次 B8~B12 全部 accepted：workspace-manager、agent-runtime、scheduler-orchestrator、app runtime CLI、runtime 集成验收。
+- T-015：`orchestrate`/`approve`、退出码 0/4/6/7、USAGE 双语；QA 91，Human 已签收。
+- T-016：AT-15~AT-18 覆盖，G3 报告 92，Human 已签收。技术门禁：gofmt/vet/test/race/build 全绿。
 
 ## Blockers
 
-无阻塞。CR-001 已批准。
-
-## Non-blocking Decisions Pending
-
-- 无。ADR-008/015/016 已由 Human 确认（2026-12-04）。
+无阻塞。
 
 ## Next Action
 
-1. 如需收紧 package/schema，按 ADR-016 立项并走 CR+G1/G3。
-2. 如需扩展 MVP 范围（Agent 调度/运行等），新增 ADR/CR 并走对应批次。
+1. 发布已批准并打标签 `v0.2.0-runtime`（ADR-018）。
+2. 收尾 follow-up：T-014-F-001/002/003、T-015-F-001/002、T-016-F-001/002。
+3. 可选：补真实 SIGKILL 崩溃注入、审批列表命令、workspace 保留策略。
 
 ## Update Rule
 

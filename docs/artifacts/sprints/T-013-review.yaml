@@ -1,0 +1,17 @@
+task_id: T-013
+reviewer_role: evaluator
+decision: approved
+reviewed_at: "2026-12-04"
+checks:
+  - requirement: 契约完整性
+    result: pass
+    note: 覆盖 scope/inputs/outputs/dependencies/success/failure/verification/deliverables/risks/rollback。
+  - requirement: 可验证性
+    result: pass
+    note: 成功/失败/超时/取消均有可测终态。
+  - requirement: 安全约束
+    result: pass
+    note: 明确不记录敏感 env，状态落盘后返回。
+notes:
+  - 实现时应使用 process group 终止子进程，避免超时后孤儿进程。
+  - 状态文件路径应在 workspace 或批准 run dir 内，防止路径逃逸。

@@ -1,0 +1,20 @@
+task_id: T-012
+reviewer_role: evaluator
+decision: approved
+reviewed_at: "2026-12-04"
+checks:
+  - requirement: 契约完整性
+    result: pass
+    note: 包含 scope/inputs/outputs/dependencies/success/failure/verification/deliverables/risks/rollback。
+  - requirement: 可验证性
+    result: pass
+    note: 有明确命令和证据路径；成功/失败标准可测试。
+  - requirement: 范围控制
+    result: pass
+    note: 限定 workspace-manager，不越界到 runtime/scheduler/app。
+  - requirement: 安全约束
+    result: pass
+    note: 明确路径穿越、越界清理、密钥不落日志。
+notes:
+  - 实现前需确认 domain Port 最终签名与 global-schema 草案一致；如有偏差走 CR/契约更新。
+  - 测试需使用临时 git repo/worktree，避免污染真实仓库。

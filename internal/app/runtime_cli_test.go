@@ -1,0 +1,113 @@
+package app_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"harnfac/internal/app"
+	"harnfac/internal/domain"
+)
+
+func writePlan(t *testing.T, dir string, plan domain.OrchestrationPlan) string {
+	t.Helper()
+	b, err := json.Marshal(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "plan.json")
+	if err := os.WriteFile(path, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestCLIOrchestrateSuccess(t *testing.T) {
+	dir := t.TempDir()
+	planPath := writePlan(t, dir, domain.OrchestrationPlan{
+		ProjectID: "proj-1",
+		Tasks: []domain.OrchestrationTask{
+			{ID: "task-1", AgentID: "agent-1", Command: []string{"bash", "-c", "true"}},
+		},
+	})
+	var stdout, stderr bytes.Buffer
+	code := app.RunCLI(context.Background(), []string{"orchestrate", "--plan", planPath}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("code=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	if !strings.Contains(stdout.String(), `"succeeded"`) {
+		t.Fatalf("stdout missing succeeded: %s", stdout.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".harnfac", "state", "report.json")); err != nil {
+		t.Fatalf("report missing: %v", err)
+	}
+}
+
+func TestCLIOrchestrateApprovalFlow(t *testing.T) {
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "approved.marker")
+	planPath := writePlan(t, dir, domain.OrchestrationPlan{
+		ProjectID: "proj-1",
+		Tasks: []domain.OrchestrationTask{
+			{ID: "task-1", AgentID: "agent-1", ApprovalRequired: true, Command: []string{"bash", "-c", "touch " + marker}},
+		},
+	})
+	var stdout, stderr bytes.Buffer
+	code := app.RunCLI(context.Background(), []string{"orchestrate", "--plan", planPath}, &stdout, &stderr)
+	if code != 7 {
+		t.Fatalf("blocked code=%d stderr=%s", code, stderr.String())
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatal("task ran before approval")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = app.RunCLI(context.Background(), []string{"approve", "--plan", planPath, "--task", "task-1"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("approve code=%d stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"approved"`) {
+		t.Fatalf("approve output: %s", stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = app.RunCLI(context.Background(), []string{"orchestrate", "--plan", planPath, "--resume"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("resume code=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("approved task did not run: %v", err)
+	}
+}
+
+func TestCLIOrchestrateFailureExit(t *testing.T) {
+	dir := t.TempDir()
+	planPath := writePlan(t, dir, domain.OrchestrationPlan{
+		ProjectID: "proj-1",
+		Tasks: []domain.OrchestrationTask{
+			{ID: "task-1", AgentID: "agent-1", Command: []string{"bash", "-c", "exit 3"}},
+		},
+	})
+	var stdout, stderr bytes.Buffer
+	code := app.RunCLI(context.Background(), []string{"orchestrate", "--plan", planPath}, &stdout, &stderr)
+	if code != 4 {
+		t.Fatalf("code=%d stderr=%s", code, stderr.String())
+	}
+}
+
+func TestCLIHelpOrchestrate(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := app.RunCLI(context.Background(), []string{"help", "orchestrate"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("code=%d", code)
+	}
+	if !strings.Contains(stdout.String(), "orchestrate") {
+		t.Fatalf("help output: %s", stdout.String())
+	}
+}

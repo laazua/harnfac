@@ -1,0 +1,66 @@
+task_id: T-015
+module_id: app
+contract_version: "1.1.0"
+batch: B11
+owner: team-integration
+status: approved
+
+scope:
+  in:
+    - 增加 `orchestrate` 命令：读取 plan JSON，调用 scheduler，输出 report JSON
+    - 增加 `approve` 命令：对 blocked task 写 approved/rejected 决策
+    - 退出码：0 success、4 failed、6 io、7 approval_required
+    - help/usage 更新；默认 workspace root `<plan-dir>/.harnfac/workspaces`
+    - generate/validate/graph/export 回归
+  out:
+    - Web UI/HTTP API
+    - 分布式调度、数据库状态
+    - 完整审批 UI/多人工作流
+
+inputs:
+  - internal/engine/scheduler（T-014 accepted）
+  - internal/engine/runtime、workspace（accepted）
+  - docs/harness/contracts/module-contracts.yaml#app
+  - docs/USAGE*.md
+
+outputs:
+  - internal/app CLI 命令与测试
+  - docs/artifacts/implementation/T-015.md
+  - docs/artifacts/qa/T-015-qa.yaml
+
+dependencies:
+  - core-domain, workspace-manager, agent-runtime, scheduler-orchestrator accepted
+
+success_criteria:
+  - `orchestrate --plan` 成功返回 0 并输出 report JSON
+  - 审批阻塞返回 7；`approve` 后 `--resume` 返回 0
+  - 失败任务返回 4
+  - `help orchestrate` 可用
+  - generate-only 命令回归测试通过
+  - gofmt/go vet/go test/go test -race 通过
+
+failure_criteria:
+  - 审批前执行任务
+  - 退出码与文档不一致
+  - generate-only 行为回归
+
+verification:
+  commands:
+    - gofmt -l .
+    - go vet ./...
+    - go test ./...
+    - go test -race ./...
+  evidence:
+    - docs/artifacts/implementation/T-015-selfcheck.txt
+    - docs/artifacts/qa/T-015-qa.yaml
+
+deliverables:
+  - CLI 命令、help、测试
+  - 实现/QA 报告
+
+risks:
+  - approvals.json 为内部格式；文档需明确
+  - workspace/log 累积（T-014-F-001）
+
+rollback:
+  - 回退 app runtime 命令；不影响既有 generate/validate/graph/export

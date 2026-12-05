@@ -1,0 +1,72 @@
+task_id: T-014
+module_id: scheduler-orchestrator
+contract_version: "1.0.0"
+batch: B10
+owner: team-runtime
+status: approved
+
+scope:
+  in:
+    - 定义 OrchestrationPlan/OrchestrationTask 领域类型与 DAG/唯一性校验
+    - 实现 SchedulerOrchestrator Port：Orchestrate(ctx, OrchestrationRequest) (OrchestrationReport, error)
+    - 从 filesystem 读取 JSON plan，按 DAG 调度，遵守 max_parallel
+    - 通过 WorkspaceManager 准备/清理 workspace，通过 AgentRuntime 执行任务
+    - 重试（MaxAttempts）与失败终态；approval_required 时阻塞并落盘 pending approval
+    - filesystem 状态与 append-only 审计日志；支持基于已落盘状态的 resume
+  out:
+    - CLI 命令装配（app B11）
+    - 远端/分布式调度、数据库/消息队列
+    - 完整质量熔断策略（保留基础重试上限）
+
+inputs:
+  - docs/harness/contracts/global-schema.yaml
+  - docs/harness/contracts/module-contracts.yaml#scheduler-orchestrator
+  - internal/domain OrchestrationRequest/Report、AgentRun*、ApprovalRequest、AuditEvent
+  - internal/engine/workspace、internal/engine/runtime
+
+outputs:
+  - internal/engine/scheduler 实现
+  - 状态/审计文件（plan 同目录 `.harnfac/state`）
+  - docs/artifacts/implementation/T-014.md
+  - docs/artifacts/qa/T-014-qa.yaml
+
+dependencies:
+  - core-domain (accepted)
+  - workspace-manager (accepted, T-012)
+  - agent-runtime (accepted, T-013)
+
+success_criteria:
+  - DAG 任务按依赖调度，环/未知依赖被拒绝
+  - 并发不超过 max_parallel
+  - approval_required 未批准时 blocked_approval，批准后可继续
+  - 失败任务按 MaxAttempts 重试，最终 failed
+  - 状态/审计落盘；resume 跳过已完成任务
+  - gofmt/go vet/go test/go test -race 通过
+
+failure_criteria:
+  - 调度违反 DAG 或超并发
+  - 审批前执行风险任务
+  - 崩溃后无法从 filesystem 恢复
+  - 伪造测试结果
+
+verification:
+  commands:
+    - gofmt -l .
+    - go vet ./...
+    - go test ./...
+    - go test -race ./...
+  evidence:
+    - docs/artifacts/implementation/T-014-selfcheck.txt
+    - docs/artifacts/qa/T-014-qa.yaml
+
+deliverables:
+  - 代码与单元测试
+  - 实现报告
+  - QA 报告
+
+risks:
+  - 并发调度测试需避免 flaky；使用受控命令与计数
+  - 审批文件格式需与后续 app CLI 对齐
+
+rollback:
+  - 回退 scheduler-orchestrator 变更；不影响 generate-only、workspace-manager、agent-runtime

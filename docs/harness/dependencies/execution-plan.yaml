@@ -143,6 +143,100 @@ batches:
       - PROJECT_STATE、HANDOFF、DECISIONS 已更新
     gate: G3
 
+  - id: B8
+    name: Workspace 管理
+    modules: [workspace-manager]
+    teams: [team-runtime]
+    parallel: false
+    entry:
+      - CR-002/ADR-017 已批准
+      - workspace-manager 契约 approved/frozen
+      - Runtime domain 类型与 Port 草案已批准
+    fixtures:
+      - testdata/fixtures/runtime/workspace-valid.yaml
+      - testdata/fixtures/runtime/workspace-path-traversal.yaml
+    exit:
+      - worktree/目录隔离创建、复用、清理测试通过
+      - 路径穿越与越界写入被拒绝
+      - 审计记录可追踪
+    gate: G1
+
+  - id: B9
+    name: Agent Runtime
+    modules: [agent-runtime]
+    teams: [team-runtime]
+    parallel: false
+    entry:
+      - B8 通过
+      - agent-runtime 契约 approved/frozen
+      - workspace-manager fixture 可用
+    fixtures:
+      - testdata/fixtures/runtime/agent-run-success.yaml
+      - testdata/fixtures/runtime/agent-run-timeout.yaml
+      - testdata/fixtures/runtime/agent-run-cancel.yaml
+    exit:
+      - 本地进程启动/日志/退出/超时/取消测试通过
+      - 非零退出与异常被结构化记录
+      - 不读取或泄露密钥到日志/产物
+    gate: G1
+
+  - id: B10
+    name: Scheduler/Orchestrator
+    modules: [scheduler-orchestrator]
+    teams: [team-runtime]
+    parallel: false
+    entry:
+      - B9 通过
+      - scheduler-orchestrator 契约 approved/frozen
+      - agent-runtime/workspace-manager fixtures 可用
+    fixtures:
+      - internal/engine/scheduler/scheduler_test.go
+      - internal/domain/runtime_validate_test.go
+    exit:
+      - DAG 调度、并发限制、队列、公平性/顺序规则测试通过
+      - 重试、熔断、人工审批门测试通过
+      - 崩溃后从 filesystem 状态恢复测试通过
+      - 审计日志 append-only 且可追踪
+    gate: G1
+
+  - id: B11
+    name: Runtime CLI 装配
+    modules: [app]
+    teams: [team-integration]
+    parallel: false
+    entry:
+      - B10 通过
+      - app runtime 契约扩展 approved/frozen
+      - CLI 命令与退出码契约冻结
+    fixtures:
+      - testdata/projects/
+      - internal/app/runtime_cli_test.go
+    exit:
+      - generate/validate/graph 既有行为不回归
+      - runtime/orchestrate 相关 CLI 端到端通过
+      - 审批阻塞返回 approval_required
+      - 全量 go test ./... 通过
+    gate: G2
+
+  - id: B12
+    name: Runtime 集成与验收
+    modules: [integration]
+    teams: [team-integration]
+    parallel: false
+    entry:
+      - B11 通过
+      - 所有质量门未红
+    fixtures:
+      - 三个样例项目目标
+      - 本地 worktree runtime smoke 场景
+    exit:
+      - go test -race ./... 通过
+      - Runtime 验收用例全部通过
+      - generate-only 回归验收通过
+      - 质量分 >= 85 且无 critical/high
+      - PROJECT_STATE、HANDOFF、DECISIONS 已更新
+    gate: G3
+
 circuit_breaker:
   no_quality_gain_rounds: 2
   max_fix_rounds: 3

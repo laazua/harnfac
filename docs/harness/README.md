@@ -90,4 +90,4 @@ Agent 是可替换的执行资源；模块契约、任务状态和项目架构�
 
 ## 8. 当前状态
 
-Harness 已定义，项目处于 **P0 Bootstrap**，第一个可执行任务是 `T-001 core-domain`。见 `state/PROJECT_STATE.md`。
+P1 generate-only MVP 已发布（B0-B7 全部 accepted，G3 通过），标签 `v0.1.0-mvp`。P2 Full Orchestrator（Agent Runtime/调度，Filesystem 状态，Local process+worktree）已完成 B8-B12 并通过 G3 Runtime 验收（AT-15~AT-18），已发布为 `v0.2.0-runtime`。见 `state/PROJECT_STATE.md` 与 `state/HANDOFF.md`。

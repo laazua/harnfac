@@ -1,0 +1,40 @@
+task_id: T-016
+module: integration
+batch: B12
+status: passed
+reviewed_at: "2026-12-05"
+reviewer: evaluator-agent (session)
+score: 92
+
+summary:
+  - AT-15~AT-18 均有对应测试或既有回归覆盖。
+  - 全量 go test -race ./... 通过。
+  - generate-only 命令行为未回归。
+
+evidence:
+  commands:
+    - gofmt -l .
+    - go vet ./...
+    - go test ./...
+    - go test -race ./...
+  artifacts:
+    - docs/artifacts/implementation/T-016.md
+    - docs/artifacts/implementation/T-016-selfcheck.txt
+    - docs/artifacts/qa/G3-runtime-acceptance.yaml
+
+findings:
+  - id: T-016-F-001
+    severity: medium
+    title: 崩溃恢复为状态模拟而非真实 kill 注入
+    detail: 用预置 succeeded 状态模拟中断，未验证进程被强杀后的文件一致性。
+    recommendation: 后续增加真实 SIGKILL 恢复测试。
+  - id: T-016-F-002
+    severity: low
+    title: 并发断言依赖时间窗口
+    detail: max_parallel 测试用 sleep+时间戳推断，机器极慢时可能误判。
+    recommendation: 如需强保证可改用命名管道/信号量探针。
+
+decision:
+  pass: true
+  block_release: false
+  requires_followup: true

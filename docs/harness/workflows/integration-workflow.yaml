@@ -21,6 +21,11 @@ merge_order:
   - B5 generator-engine
   - B6 app
   - B7 integration
+  - B8 workspace-manager
+  - B9 agent-runtime
+  - B10 scheduler-orchestrator
+  - B11 app (runtime extension)
+  - B12 integration (runtime acceptance)
 
 compatibility_checks:
   - 所有模块仍能通过 core-domain Port 编译
@@ -39,6 +44,9 @@ integration_tests:
   - golden package 比对
   - 确定性重复生成
   - 失败草稿被拒绝生成
+  - runtime workspace 路径安全与生命周期 smoke
+  - runtime 调度/审批/恢复/审计 smoke
+  - generate-only 回归验收
 
 conflict_policy:
   - 以 contracts/ 为准，不以任何一方代码为准

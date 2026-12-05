@@ -1,0 +1,69 @@
+task_id: T-013
+module_id: agent-runtime
+contract_version: "1.0.0"
+batch: B9
+owner: team-runtime
+status: approved
+
+scope:
+  in:
+    - 实现 AgentRuntime Port：Run(ctx, AgentRunRequest) (AgentRunStatus, error)
+    - 在本地进程中执行命令，工作目录为已准备 workspace
+    - 采集 stdout/stderr 到日志文件，返回 log_path
+    - 支持超时（context deadline/TimeoutSeconds）和取消，产生确定性终态
+    - 状态落盘（最小 JSON 状态文件）后返回
+  out:
+    - DAG 调度/队列/重试/审批编排（scheduler-orchestrator）
+    - CLI 装配（app B11）
+    - 远端容器执行
+    - 复杂密钥注入系统（env 仅透传，敏感值不记录）
+
+inputs:
+  - docs/harness/contracts/global-schema.yaml
+  - docs/harness/contracts/module-contracts.yaml#agent-runtime
+  - internal/domain AgentRunRequest/AgentRunStatus/RunStatus
+  - internal/engine/workspace (workspace path 契约)
+
+outputs:
+  - internal/engine/runtime 实现
+  - 运行日志与状态文件（workspace 内或指定 run dir）
+  - docs/artifacts/implementation/T-013.md
+  - docs/artifacts/qa/T-013-qa.yaml
+
+dependencies:
+  - core-domain (accepted)
+  - workspace-manager (accepted, T-012)
+
+success_criteria:
+  - 成功命令返回 succeeded、exit_code=0、log_path 可读
+  - 非零退出返回 failed，包含 exit_code
+  - 超时返回 timed_out；取消返回 canceled
+  - 日志/状态不包含敏感 env 值
+  - gofmt/go vet/go test/go test -race 通过
+
+failure_criteria:
+  - 超时/取消后进程悬挂
+  - 泄露 env 密钥到日志或错误
+  - 未落盘状态就返回成功
+
+verification:
+  commands:
+    - gofmt -l .
+    - go vet ./...
+    - go test ./...
+    - go test -race ./...
+  evidence:
+    - docs/artifacts/implementation/T-013-selfcheck.txt
+    - docs/artifacts/qa/T-013-qa.yaml
+
+deliverables:
+  - 代码与单元测试
+  - 实现报告
+  - QA 报告
+
+risks:
+  - 进程组取消在不同平台行为差异；Linux 环境下使用 process group
+  - 日志可能很大；最小实现直接写文件
+
+rollback:
+  - 回退 agent-runtime 模块变更；不影响 generate-only 与 workspace-manager

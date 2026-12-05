@@ -1,0 +1,27 @@
+$ gofmt -l internal/domain internal/engine/workspace internal/engine/runtime internal/engine/scheduler
+
+$ go vet ./...
+
+$ go test ./...
+?   	harnfac/cmd/harnfac	[no test files]
+ok  	harnfac/internal/app	(cached)
+ok  	harnfac/internal/domain	(cached)
+ok  	harnfac/internal/engine/agent	(cached)
+ok  	harnfac/internal/engine/architecture	(cached)
+ok  	harnfac/internal/engine/contract	(cached)
+ok  	harnfac/internal/engine/dependency	(cached)
+ok  	harnfac/internal/engine/generator	(cached)
+ok  	harnfac/internal/engine/module	(cached)
+ok  	harnfac/internal/engine/requirement	(cached)
+ok  	harnfac/internal/engine/runtime	(cached)
+ok  	harnfac/internal/engine/scheduler	1.090s
+ok  	harnfac/internal/engine/validation	(cached)
+ok  	harnfac/internal/engine/workspace	(cached)
+ok  	harnfac/internal/llm	(cached)
+ok  	harnfac/pkg/schema	(cached)
+
+$ go test -race ./internal/domain/... ./internal/engine/workspace/... ./internal/engine/runtime/... ./internal/engine/scheduler/...
+ok  	harnfac/internal/domain	1.083s
+ok  	harnfac/internal/engine/workspace	(cached)
+ok  	harnfac/internal/engine/runtime	(cached)
+ok  	harnfac/internal/engine/scheduler	2.127s

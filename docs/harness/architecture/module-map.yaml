@@ -75,13 +75,37 @@ modules:
     level: 6
     batch: B5
 
+  - id: workspace-manager
+    path: internal/engine/workspace
+    team: team-runtime
+    responsibility: 管理 Agent 执行 worktree/目录隔离、工件路径与清理策略
+    owns: [worktree 生命周期, 执行目录布局, 路径隔离策略]
+    level: 6
+    batch: B8
+
+  - id: agent-runtime
+    path: internal/engine/runtime
+    team: team-runtime
+    responsibility: 启动、监控、取消本地 Agent 进程并采集日志/退出状态
+    owns: [agent 进程生命周期, 运行状态, 日志采集, 超时/取消]
+    level: 7
+    batch: B9
+
+  - id: scheduler-orchestrator
+    path: internal/engine/scheduler
+    team: team-runtime
+    responsibility: 调度任务/DAG、管理队列并发、重试熔断、审批门和恢复
+    owns: [调度队列, 任务状态机, 重试熔断, 审批门, 恢复与审计]
+    level: 8
+    batch: B10
+
   - id: app
     path: internal/app
     team: team-integration
     responsibility: 装配流水线、CLI 命令、配置、日志和错误映射
-    owns: [命令入口, Pipeline, 依赖注入, LLM 适配器]
-    level: 7
-    batch: B6
+    owns: [命令入口, Pipeline, 依赖注入, LLM 适配器, Runtime CLI 装配]
+    level: 9
+    batch: B11
 
 import_rules:
   allowed:

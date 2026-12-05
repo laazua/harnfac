@@ -1,0 +1,42 @@
+task_id: T-014
+module: scheduler-orchestrator
+batch: B10
+status: passed
+reviewed_at: "2026-12-05"
+reviewer: evaluator-agent (session)
+score: 92
+
+summary:
+  - DAG 调度、并发上限、审批阻塞/批准、重试、resume、审计/状态落盘均有测试覆盖。
+
+evidence:
+  commands:
+    - gofmt -l internal/domain internal/engine/workspace internal/engine/runtime internal/engine/scheduler
+    - go vet ./...
+    - go test ./...
+    - go test -race ./internal/domain/... ./internal/engine/workspace/... ./internal/engine/runtime/... ./internal/engine/scheduler/...
+  artifacts:
+    - docs/artifacts/implementation/T-014.md
+    - docs/artifacts/implementation/T-014-selfcheck.txt
+
+findings:
+  - id: T-014-F-001
+    severity: medium
+    title: workspace/日志清理延后，长期运行累积
+    detail: 为保留 run 日志未自动 Cleanup；缺少保留/清理策略。
+    recommendation: B11/B12 增加显式清理命令或保留上限。
+  - id: T-014-F-002
+    severity: medium
+    title: 审批决策文件无 CLI 契约
+    detail: approvals.json 为内部格式，人类无法通过 CLI 批准/拒绝。
+    recommendation: B11 app 契约定义 approve/run 命令与退出码。
+  - id: T-014-F-003
+    severity: low
+    title: 单进程/无跨进程锁
+    detail: filesystem 状态默认单实例；并发多进程可能竞争。
+    recommendation: 后续评估文件锁或外部状态存储。
+
+decision:
+  pass: true
+  block_release: false
+  requires_followup: true

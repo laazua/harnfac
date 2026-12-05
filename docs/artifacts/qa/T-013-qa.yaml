@@ -1,0 +1,37 @@
+task_id: T-013
+module: agent-runtime
+batch: B9
+status: passed
+reviewed_at: "2026-12-04"
+reviewer: evaluator-agent (session)
+score: 91
+
+summary:
+  - AgentRuntime 最小实现满足成功/失败/超时/取消终态、日志采集、状态落盘。
+
+evidence:
+  commands:
+    - gofmt -l internal/domain internal/engine/workspace internal/engine/runtime
+    - go vet ./...
+    - go test ./...
+    - go test -race ./internal/domain/... ./internal/engine/workspace/... ./internal/engine/runtime/...
+  artifacts:
+    - docs/artifacts/implementation/T-013.md
+    - docs/artifacts/implementation/T-013-selfcheck.txt
+
+findings:
+  - id: T-013-F-001
+    severity: medium
+    title: approval_required 仅拒绝执行，未接入审批状态机
+    detail: 当前返回 approval_required 错误；完整阻塞/批准/拒绝流由 B10 scheduler 负责。
+    recommendation: 在 T-014 实现审批门与状态持久化。
+  - id: T-013-F-002
+    severity: low
+    title: 日志大小/轮转未限制
+    detail: stdout/stderr 直接写 log.txt，无大小上限。
+    recommendation: 后续增加限制或轮转策略。
+
+decision:
+  pass: true
+  block_release: false
+  requires_followup: true
