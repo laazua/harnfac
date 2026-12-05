@@ -7,7 +7,7 @@
 ## Current Status
 
 - 阶段：P3-agent-execution
-- 状态：P2（`v0.2.0-runtime`）、B13（`v0.2.1`）、B14（`v0.2.2`）已发布；P3.0 B15/B16 accepted，待发布
+- 状态：P2（`v0.2.0-runtime`）、B13（`v0.2.1`）、B14（`v0.2.2`）、P3.0（`v0.3.0`）已发布；B8~B16 accepted
 - 当前批次：B16（已完成）
 - 当前任务：T-024 prompt-cli（accepted）
 - 质量分：92
@@ -35,7 +35,7 @@
 
 ## In Progress
 
-- 无进行中任务；P3.0 B15/B16 已 QA 通过，待 Human 批准发布 `v0.3.0`。
+- 无进行中任务；P3.0 已签收并发布 `v0.3.0`。
 
 ## Known Issues
 
@@ -48,7 +48,7 @@
 ## Important Decisions
 
 - ADR-017/CR-002：Full Orchestrator，Filesystem，Local process+worktree，generate-only 兼容。
-- ADR-018：P2 v0.2.0-runtime 发布；ADR-019：v0.2.1 加固发布；ADR-020：v0.2.2 收尾发布。
+- ADR-018：P2 v0.2.0-runtime 发布；ADR-019：v0.2.1 加固发布；ADR-020：v0.2.2 收尾发布；ADR-022：v0.3.0 P3.0 发布。
 - ADR-021/CR-003：P3.0 单轮 prompt 任务 + agent-executor；prompt 与 command 互斥。
 - 调度状态目录：`<plan-dir>/.harnfac/state/`；审批 `approvals.json`；审计 append-only `audit.jsonl`。
 - 默认 workspace 根：`<plan-dir>/.harnfac/workspaces`；默认每个 project/task 保留 10 个。
@@ -58,10 +58,9 @@
 
 ## Next Steps
 
-1. Human 批准后发布 `v0.3.0`（提交 + tag + 推送），同步 PROJECT_STATE/README。
-2. 用真实 provider 做一次 prompt 任务 smoke（密钥只走环境变量）。
-3. P4 候选：多轮工具调用/受控改代码、成本预算、跨主机调度。
-4. 关闭 T-012/T-013 残余 follow-up。
+1. 用真实 provider 做一次 prompt 任务 smoke（密钥只走环境变量）。
+2. P4 候选：多轮工具调用/受控改代码、成本预算、跨主机调度。
+3. 关闭 T-012/T-013 残余 follow-up。
 
 ## Constraints
 

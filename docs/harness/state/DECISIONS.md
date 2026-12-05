@@ -204,3 +204,20 @@
   - 非目标：多轮工具调用、自动改代码、MCP、自主循环、成本预算。
 - 安全边界：密钥不落日志/状态/审计；错误不打印完整 prompt；LLM 网络访问需显式配置。
 - 后果：新增模块与契约、B15/B16 批次、AT-19+；不破坏 generate-only 与 command 模式。
+
+## ADR-022 P3.0 v0.3.0 发布批准
+
+- 状态：accepted
+- 日期：2026-12-05
+- 批准人：Human Approver
+- 背景：P3.0（CR-003 / ADR-021）单轮 prompt 任务执行已完成，B15/B16 全部门禁与 QA 通过。
+- 决定：发布 `v0.3.0`，标签 `v0.3.0`。
+- 内容：
+  - `agent-executor`：单轮 prompt → LLM → workspace `output_path`；失败/超时/取消映射。
+  - scheduler 按 command/prompt 分派；CLI 复用 generate 的 LLM 配置。
+  - prompt 失败退出 5；日志/状态不记录完整 prompt 或密钥。
+- 证据：
+  - `docs/artifacts/implementation/P3.0-agent-execution.md`
+  - `docs/artifacts/implementation/P3-selfcheck.txt`
+  - `docs/artifacts/qa/T-023-qa.yaml`、`T-024-qa.yaml`
+- 后果：P3.0 发布；P4 候选为多轮工具调用、成本预算、跨主机调度。
